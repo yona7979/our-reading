@@ -1,0 +1,10 @@
+{
+  "name": "Our Reading - 루아·리아 독서 포트폴리오",
+  "short_name": "Our Reading",
+  "description": "달빛루아 & 별빛리아 한글책·영어책·집중듣기·흘려듣기 바코드 독서 포트폴리오",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#4f46e5",
+  "orientation": "portrait-primary"
+}

@@ -1,0 +1,17 @@
+# 개인 독서기록/DB는 GitHub와 정적 사이트에 올리지 않습니다.
+/data/
+/public/seed_data.json
+
+# 로컬 환경 파일/비밀키
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# 개발 도구 생성물
+__pycache__/
+*.py[cod]
+.DS_Store
+.vscode/
+.idea/

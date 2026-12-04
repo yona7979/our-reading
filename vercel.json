@@ -1,0 +1,11 @@
+{
+  "version": 2,
+  "buildCommand": "",
+  "outputDirectory": "public",
+  "crons": [
+    {
+      "path": "/api/cron/keep-alive",
+      "schedule": "0 9 * * *"
+    }
+  ]
+}

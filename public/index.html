@@ -1,0 +1,760 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Our Reading" />
+  <link rel="manifest" href="/manifest.json" />
+  <title>Our Reading · 달빛루아 & 별빛리아 독서 포트폴리오</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <style>
+    @import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css');
+    body {
+      font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+      background-color: #f4f6fb;
+      color: #1e293b;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .jamsune-table th, .jamsune-table td {
+      border: 1px solid #e2e8f0;
+      padding: 6px 8px;
+      text-align: center;
+      font-size: 12px;
+      white-space: nowrap;
+    }
+    .jamsune-table th {
+      background-color: #f8fafc;
+      font-weight: 700;
+      color: #475569;
+    }
+    .clickable-cell {
+      color: #2563eb;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .clickable-cell:hover {
+      background-color: #eff6ff;
+      text-decoration: underline;
+    }
+    /* 아이폰(모바일) 뷰 전환 시 맥북에서도 아이폰 폭(430px)과 2열 카드 구조로 고정 */
+    body.mobile-view-frame #app-header-inner,
+    body.mobile-view-frame #app-date-inner,
+    body.mobile-view-frame #app-main-container {
+      max-width: 430px !important;
+      margin-left: auto;
+      margin-right: auto;
+    }
+    body.mobile-view-frame #kpi-banner {
+      grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    }
+    body.mobile-view-frame #kpi-card-subtotal {
+      grid-column: span 2 / span 2 !important;
+    }
+  </style>
+</head>
+<body class="pb-24">
+
+  <!-- ==================== 1. 4자리 PIN 잠금 모달 ==================== -->
+  <div id="pin-overlay" class="fixed inset-0 z-50 bg-slate-900/95 flex items-center justify-center p-4 hidden">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-7 text-center shadow-2xl">
+      <div class="w-14 h-14 rounded-2xl bg-indigo-600 text-white flex items-center justify-center text-2xl mx-auto mb-3 shadow-lg">📚</div>
+      <h2 class="text-xl font-extrabold text-slate-900">Our Reading 포트폴리오</h2>
+      <p class="text-xs text-slate-500 mt-1">달빛루아 & 별빛리아 전용 공간입니다.<br/>4자리 PIN 암호를 입력해 주세요.</p>
+
+      <div id="pin-dots" class="flex justify-center gap-4 my-6">
+        <div class="w-4 h-4 rounded-full border-2 border-indigo-600"></div>
+        <div class="w-4 h-4 rounded-full border-2 border-indigo-600"></div>
+        <div class="w-4 h-4 rounded-full border-2 border-indigo-600"></div>
+        <div class="w-4 h-4 rounded-full border-2 border-indigo-600"></div>
+      </div>
+      <p id="pin-error" class="text-xs text-rose-600 font-semibold h-4 mb-2"></p>
+
+      <div class="grid grid-cols-3 gap-3 max-w-xs mx-auto">
+        <button onclick="pressPin('1')" class="py-3.5 rounded-2xl bg-slate-100 hover:bg-indigo-50 active:bg-indigo-100 text-lg font-bold text-slate-800">1</button>
+        <button onclick="pressPin('2')" class="py-3.5 rounded-2xl bg-slate-100 hover:bg-indigo-50 active:bg-indigo-100 text-lg font-bold text-slate-800">2</button>
+        <button onclick="pressPin('3')" class="py-3.5 rounded-2xl bg-slate-100 hover:bg-indigo-50 active:bg-indigo-100 text-lg font-bold text-slate-800">3</button>
+        <button onclick="pressPin('4')" class="py-3.5 rounded-2xl bg-slate-100 hover:bg-indigo-50 active:bg-indigo-100 text-lg font-bold text-slate-800">4</button>
+        <button onclick="pressPin('5')" class="py-3.5 rounded-2xl bg-slate-100 hover:bg-indigo-50 active:bg-indigo-100 text-lg font-bold text-slate-800">5</button>
+        <button onclick="pressPin('6')" class="py-3.5 rounded-2xl bg-slate-100 hover:bg-indigo-50 active:bg-indigo-100 text-lg font-bold text-slate-800">6</button>
+        <button onclick="pressPin('7')" class="py-3.5 rounded-2xl bg-slate-100 hover:bg-indigo-50 active:bg-indigo-100 text-lg font-bold text-slate-800">7</button>
+        <button onclick="pressPin('8')" class="py-3.5 rounded-2xl bg-slate-100 hover:bg-indigo-50 active:bg-indigo-100 text-lg font-bold text-slate-800">8</button>
+        <button onclick="pressPin('9')" class="py-3.5 rounded-2xl bg-slate-100 hover:bg-indigo-50 active:bg-indigo-100 text-lg font-bold text-slate-800">9</button>
+        <button onclick="clearPin()" class="py-3.5 rounded-2xl bg-slate-200 text-xs font-bold text-slate-600">초기화</button>
+        <button onclick="pressPin('0')" class="py-3.5 rounded-2xl bg-slate-100 hover:bg-indigo-50 active:bg-indigo-100 text-lg font-bold text-slate-800">0</button>
+        <button onclick="backspacePin()" class="py-3.5 rounded-2xl bg-slate-200 text-sm font-bold text-slate-600">⌫</button>
+      </div>
+      <div class="mt-5 pt-4 border-t border-slate-100 text-[11px] text-slate-400">
+        기본 암호 안내 — 엄마(전체관리): <b class="text-slate-600">0000</b> · 루아: <b class="text-slate-600">1111</b> · 리아: <b class="text-slate-600">2222</b><br/>
+        (한 번 입력하면 이 기기에 자동 기억됩니다)
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 2. 상단 고정 바 (초심플: 아이 전환 스위처 & 기록 기준일만!) ==================== -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200 shadow-sm">
+    <div id="app-header-inner" class="max-w-5xl mx-auto px-3 py-2 flex items-center justify-between gap-2">
+      <!-- 심플 로고 -->
+      <div class="flex items-center gap-1.5">
+        <div class="w-7 h-7 rounded-xl bg-indigo-600 text-white flex items-center justify-center font-black text-sm shadow">📚</div>
+        <span class="font-extrabold text-sm text-slate-900 tracking-tight">Our Reading</span>
+      </div>
+
+      <!-- [달빛루아 | 별빛리아 | 함께] 고정 스위처 -->
+      <div class="flex bg-slate-100 p-1 rounded-2xl border border-slate-200">
+        <button id="child-btn-rua" onclick="setChild('rua')" class="px-3 py-1 rounded-xl text-xs font-extrabold transition-all bg-indigo-600 text-white shadow">
+          🌙 루아
+        </button>
+        <button id="child-btn-ria" onclick="setChild('ria')" class="px-3 py-1 rounded-xl text-xs font-extrabold transition-all text-slate-600 hover:text-slate-900">
+          ⭐ 리아
+        </button>
+        <button id="child-btn-both" onclick="setChild('both')" class="px-2.5 py-1 rounded-xl text-xs font-extrabold transition-all text-slate-600 hover:text-slate-900" title="루아와 리아에게 동시에 기록합니다">
+          👩‍👧 함께
+        </button>
+      </div>
+    </div>
+
+    <!-- 읽은 날짜(기준일) 고정 바: 학년도 선택은 통계 탭으로 빼고 날짜만 심플하게 유지 -->
+    <div class="bg-slate-50 border-t border-slate-200/80 px-3 py-1.5">
+      <div id="app-date-inner" class="max-w-5xl mx-auto flex items-center justify-between gap-1.5 text-xs">
+        <div class="flex items-center gap-1 flex-wrap">
+          <span class="font-bold text-slate-600 mr-0.5">📅 기준일:</span>
+          <button onclick="setQuickDate(0)" id="qdate-0" class="px-2 py-0.5 rounded-lg font-bold bg-indigo-600 text-white shadow-sm">오늘</button>
+          <button onclick="setQuickDate(-1)" id="qdate-1" class="px-2 py-0.5 rounded-lg font-semibold bg-white border border-slate-300 text-slate-700 hover:bg-slate-100">어제</button>
+          <button onclick="setQuickDate(-2)" id="qdate-2" class="px-2 py-0.5 rounded-lg font-semibold bg-white border border-slate-300 text-slate-700 hover:bg-slate-100">그저께</button>
+          <input type="date" id="active-date-input" onchange="onDateInputChanged(this.value)" class="px-1.5 py-0.5 rounded-lg border border-slate-300 bg-white font-bold text-slate-800 text-xs" />
+        </div>
+        <span id="date-lock-notice" class="hidden text-[10px] text-amber-700 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded font-bold shrink-0">
+          📌 지정일 기록중
+        </span>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== 3. 메인 컨텐츠 영역 ==================== -->
+  <main id="app-main-container" class="max-w-5xl mx-auto px-3 pt-3">
+
+    <!-- ==================== TAB 1: 바코드 초고속 스캔 & 4대 영역 기록 (첫 화면 최상단!) ==================== -->
+    <section id="tab-record" class="space-y-4">
+
+      <!-- 4대 영역 서브탭 선택 -->
+      <div class="grid grid-cols-4 gap-1.5 bg-white p-1.5 rounded-2xl border border-slate-200 shadow-sm">
+        <button id="rec-mode-ko" onclick="setRecordMode('ko')" class="py-2.5 px-1.5 rounded-xl text-xs sm:text-sm font-extrabold transition bg-emerald-600 text-white shadow">
+          📗 한글책
+        </button>
+        <button id="rec-mode-en" onclick="setRecordMode('en')" class="py-2.5 px-1.5 rounded-xl text-xs sm:text-sm font-extrabold transition text-slate-600 hover:bg-slate-100">
+          📘 영어책
+        </button>
+        <button id="rec-mode-intensive" onclick="setRecordMode('intensive')" class="py-2.5 px-1.5 rounded-xl text-xs sm:text-sm font-extrabold transition text-slate-600 hover:bg-slate-100">
+          🎧 집중듣기
+        </button>
+        <button id="rec-mode-extensive" onclick="setRecordMode('extensive')" class="py-2.5 px-1.5 rounded-xl text-xs sm:text-sm font-extrabold transition text-slate-600 hover:bg-slate-100">
+          📺 흘려듣기
+        </button>
+      </div>
+
+      <!-- [A] 도서 바코드 스캔 & 초고속 기록 패널 (앱 열자마자 맨 위에 배치!) -->
+      <div id="book-record-panel" class="bg-white rounded-3xl border border-slate-200 shadow-sm p-4 sm:p-5 space-y-3.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 id="book-panel-title" class="text-sm sm:text-base font-extrabold text-slate-900 flex items-center gap-1.5">
+            <span>📗 한글책 바코드 스캔 / 초고속 입력</span>
+          </h2>
+          <label class="flex items-center gap-1.5 text-[11px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 px-2.5 py-1 rounded-xl cursor-pointer">
+            <input type="checkbox" id="instant-save-toggle" class="rounded text-indigo-600" />
+            <span>⚡ 바코드 찍자마자 즉시 완독 저장</span>
+          </label>
+        </div>
+
+        <!-- 바코드 스캔 입력창 & 카메라 버튼 -->
+        <div class="flex flex-col sm:flex-row gap-2">
+          <div class="relative flex-1">
+            <input
+              type="text"
+              id="barcode-search-input"
+              onkeydown="if(event.key==='Enter'){handleBarcodeOrSearch();}"
+              placeholder="바코드(ISBN) 또는 책 제목 검색 (예: 다판다, Fancy Nancy)"
+              class="w-full pl-9 pr-20 py-3 rounded-2xl border-2 border-indigo-200 focus:border-indigo-600 focus:outline-none text-sm font-semibold"
+            />
+            <span class="absolute left-3 top-3.5 text-slate-400">🔍</span>
+            <button onclick="handleBarcodeOrSearch()" class="absolute right-2 top-2 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold">
+              조회
+            </button>
+          </div>
+          <div class="flex gap-2">
+            <button onclick="toggleCameraScanner()" id="camera-btn" class="flex-1 sm:flex-initial px-4 py-3 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1.5 shadow">
+              <span>📷 카메라 바코드 스캔</span>
+            </button>
+            <button onclick="openManualBookForm()" class="px-3.5 py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold shrink-0">
+              + 직접입력
+            </button>
+          </div>
+        </div>
+
+        <!-- 스마트폰 카메라 스캐너 영역 -->
+        <div id="camera-scanner-box" class="hidden rounded-2xl overflow-hidden border-2 border-indigo-500 bg-black relative">
+          <div id="qr-reader" class="w-full max-w-md mx-auto"></div>
+          <div class="p-2.5 bg-slate-900 text-white flex items-center justify-between text-xs">
+            <span>📌 책 뒷면 ISBN 바코드(978/979)를 비추면 연속 인식됩니다.</span>
+            <button onclick="stopCameraScanner()" class="px-3 py-1 rounded-lg bg-rose-600 font-bold">카메라 끄기</button>
+          </div>
+        </div>
+
+        <!-- 예전에 등록한 도서는 외부 검색이 안 될 때만 참고용으로 선택 -->
+        <div id="local-instant-matches" class="hidden border border-slate-200 rounded-2xl p-3 bg-slate-50 space-y-2">
+          <div class="flex items-center justify-between text-xs font-bold text-slate-600">
+            <span>📚 내 도서관 참고 정보 · 입력 시 외부 DB를 먼저 조회합니다</span>
+            <button onclick="document.getElementById('local-instant-matches').classList.add('hidden')" class="text-slate-400 hover:text-slate-700">닫기 ✕</button>
+          </div>
+          <div id="local-matches-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-60 overflow-y-auto"></div>
+        </div>
+
+        <!-- 세트책 ISBN 중복 안내 모달/배너 -->
+        <div id="duplicate-isbn-alert" class="hidden border-2 border-amber-300 bg-amber-50 rounded-2xl p-3.5 space-y-2"></div>
+
+        <!-- 초고속 스캔 대기열 (Queue) / 상세 입력 카드 리스트 -->
+        <div id="scan-queue-container" class="space-y-3"></div>
+      </div>
+
+      <!-- [B] 흘려듣기 전용 초간단 기록 패널 (영상/음원 제목 + 레벨 자동추정 + 시간 퀵버튼) -->
+      <div id="extensive-record-panel" class="hidden bg-white rounded-3xl border border-slate-200 shadow-sm p-4 sm:p-5 space-y-4">
+        <div>
+          <h2 class="text-sm sm:text-base font-extrabold text-slate-900">📺 흘려듣기 기록 (영상 · 애니메이션 · 영화 · 음원)</h2>
+          <p class="text-xs text-slate-500">제목만 입력하면 내장 610선 또는 해외 관람등급·러닝타임으로 AR 수준과 시간을 자동 세팅합니다.</p>
+        </div>
+
+        <!-- 영상 제목 검색 + 외부 미디어 DB 레벨 자동추정 버튼 -->
+        <div class="flex flex-col sm:flex-row gap-2">
+          <div class="relative flex-1">
+            <input
+              type="text"
+              id="ext-title-input"
+              oninput="onExtTitleInput(this.value)"
+              onkeydown="if(event.key==='Enter'){lookupExternalMedia();}"
+              placeholder="영상/음원 제목 입력 (예: 페파피그, 원더루스, 옥토넛, Bluey, Moana 2...)"
+              class="w-full pl-9 pr-4 py-3 rounded-2xl border-2 border-amber-200 focus:border-amber-500 focus:outline-none text-sm font-semibold"
+            />
+            <span class="absolute left-3 top-3.5 text-slate-400">🎬</span>
+          </div>
+          <button onclick="lookupExternalMedia()" class="px-4 py-3 rounded-2xl bg-amber-500 hover:bg-amber-600 text-white text-xs sm:text-sm font-extrabold shadow-sm whitespace-nowrap">
+            🔍 신작 영상 레벨·시간 자동조회
+          </button>
+        </div>
+
+        <!-- 내장 미디어 610선 + 최근 흘려듣기 자동완성 드롭다운 -->
+        <div id="ext-autocomplete-box" class="hidden border border-amber-200 bg-amber-50/50 rounded-2xl p-3 space-y-2">
+          <div class="flex items-center justify-between text-xs font-bold text-amber-800">
+            <span id="ext-auto-title">🎯 추천 영상 / 레벨 자동 매칭</span>
+            <button onclick="document.getElementById('ext-autocomplete-box').classList.add('hidden')" class="text-slate-400">닫기 ✕</button>
+          </div>
+          <div id="ext-autocomplete-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-56 overflow-y-auto"></div>
+        </div>
+
+        <!-- 심플 AR 지수 구간 선택 버튼 (잠수네 단계 없이 AR 0점대 ~ 4점대+ 로만 표기) -->
+        <div class="space-y-1.5">
+          <label class="text-xs font-bold text-slate-700">📊 흘려듣기 AR 수준 선택 (제목 검색 시 자동 선택됨)</label>
+          <div class="grid grid-cols-2 sm:grid-cols-5 gap-2" id="ext-level-buttons">
+            <button type="button" onclick="selectExtLevel('JD1', 0.7)" data-jd="JD1" class="ext-lvl-btn p-2.5 rounded-2xl border border-slate-200 text-left hover:border-amber-400 transition">
+              <div class="text-xs font-extrabold text-slate-900">AR 0.1~0.9 <span class="text-amber-600">(기초)</span></div>
+              <div class="text-[10px] text-slate-500 mt-0.5">스팟, 배고픈애벌레, 그림책</div>
+            </button>
+            <button type="button" onclick="selectExtLevel('JD2', 1.4)" data-jd="JD2" class="ext-lvl-btn p-2.5 rounded-2xl border border-slate-200 text-left hover:border-amber-400 transition">
+              <div class="text-xs font-extrabold text-slate-900">AR 1.0~1.9 <span class="text-amber-600">(초급)</span></div>
+              <div class="text-[10px] text-slate-500 mt-0.5">페파피그, 까이유, 원더루스</div>
+            </button>
+            <button type="button" onclick="selectExtLevel('JD3', 2.3)" data-jd="JD3" class="ext-lvl-btn p-2.5 rounded-2xl border-2 border-amber-500 bg-amber-50 text-left transition">
+              <div class="text-xs font-extrabold text-slate-900">AR 2.0~2.9 <span class="text-amber-600">(초중급)</span></div>
+              <div class="text-[10px] text-slate-500 mt-0.5">옥토넛, 개비, 동물탐정단</div>
+            </button>
+            <button type="button" onclick="selectExtLevel('JD4', 3.4)" data-jd="JD4" class="ext-lvl-btn p-2.5 rounded-2xl border border-slate-200 text-left hover:border-amber-400 transition">
+              <div class="text-xs font-extrabold text-slate-900">AR 3.0~3.9 <span class="text-amber-600">(중급)</span></div>
+              <div class="text-[10px] text-slate-500 mt-0.5">샤크독, 아서, 겨울왕국, 씽</div>
+            </button>
+            <button type="button" onclick="selectExtLevel('JD5', 4.8)" data-jd="JD5" class="ext-lvl-btn p-2.5 rounded-2xl border border-slate-200 text-left hover:border-amber-400 transition">
+              <div class="text-xs font-extrabold text-slate-900">AR 4.0+ <span class="text-amber-600">(중고급)</span></div>
+              <div class="text-[10px] text-slate-500 mt-0.5">스쿨버스, 해리포터, 영화</div>
+            </button>
+          </div>
+        </div>
+
+        <!-- 세부 AR 수준 / 분류 / 청취 시간 빠른 입력 버튼 (+1분 / +5분 / +15분 / +1시간) -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+          <div>
+            <label class="text-xs font-bold text-slate-600">세부 AR 수준 & 장르</label>
+            <div class="flex gap-2 mt-1">
+              <select id="ext-jd-select" onchange="onExtJdSelectChange(this.value)" class="flex-1 px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold">
+                <option value="JD1">AR 0.1~0.9 (기초)</option>
+                <option value="JD2">AR 1.0~1.9 (미국 1학년)</option>
+                <option value="JD3" selected>AR 2.0~2.9 (미국 2학년)</option>
+                <option value="JD4">AR 3.0~3.9 (미국 3학년)</option>
+                <option value="JD5">AR 4.0~4.9 (미국 4학년)</option>
+                <option value="JD7">AR 5.0~5.9 (미국 5학년)</option>
+                <option value="JD8">AR 6.0+ (미국 6학년+)</option>
+              </select>
+              <select id="ext-category-select" class="flex-1 px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold">
+                <option value="시리즈애니">시리즈애니</option>
+                <option value="애니메이션">애니메이션(극장판)</option>
+                <option value="영화">영화</option>
+                <option value="어린이프로">어린이프로</option>
+                <option value="유튜브/TED">유튜브/음원</option>
+                <option value="다큐멘터리">다큐멘터리</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="sm:col-span-2">
+            <label class="text-xs font-bold text-slate-600">⏱️ 흘려듣기 청취 시간 (분) — 터치로 빠르게 더하기</label>
+            <div class="flex flex-wrap items-center gap-1.5 mt-1">
+              <input type="number" id="ext-minutes-input" value="30" min="1" class="w-24 px-3 py-2 rounded-xl border-2 border-amber-300 font-black text-base text-center text-slate-900" />
+              <span class="text-xs font-bold text-slate-600 mr-1">분</span>
+              <button type="button" onclick="addExtMinutes(1)" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-amber-100 text-slate-800 font-extrabold text-xs">+1분</button>
+              <button type="button" onclick="addExtMinutes(5)" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-amber-100 text-slate-800 font-extrabold text-xs">+5분</button>
+              <button type="button" onclick="addExtMinutes(15)" class="px-3 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 font-extrabold text-xs">+15분</button>
+              <button type="button" onclick="addExtMinutes(60)" class="px-3 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 font-extrabold text-xs">+1시간</button>
+              <button type="button" onclick="document.getElementById('ext-minutes-input').value=0" class="px-2.5 py-2 rounded-xl bg-slate-200 text-slate-600 font-bold text-xs">0분 초기화</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 메모 & 저장 버튼 -->
+        <div class="flex flex-col sm:flex-row gap-2 pt-2">
+          <input type="text" id="ext-memo-input" placeholder="한줄 메모 (선택: 루아·리아가 너무 웃으며 본 에피소드 등)" class="flex-1 px-3.5 py-2.5 rounded-2xl border border-slate-200 text-xs" />
+          <button onclick="saveExtensiveListening()" class="px-6 py-3 rounded-2xl bg-amber-500 hover:bg-amber-600 text-white font-extrabold text-sm shadow">
+            📺 흘려듣기 기록 저장
+          </button>
+        </div>
+      </div>
+
+      <!-- [C] 바코드 스캔 코너 바로 아래에 오는 '이달의 가벼운 통계 요약' -->
+      <div class="pt-1">
+        <div class="flex items-center justify-between mb-2 px-1">
+          <div class="flex items-center gap-1.5">
+            <button onclick="shiftActiveMonth(-1)" class="px-2 py-0.5 rounded-lg bg-white border border-slate-200 text-xs font-extrabold text-slate-600 hover:bg-slate-100">◀</button>
+            <span id="kpi-current-month-title" class="text-xs sm:text-sm font-black text-slate-900">📅 2026년 11월 요약</span>
+            <button onclick="shiftActiveMonth(1)" class="px-2 py-0.5 rounded-lg bg-white border border-slate-200 text-xs font-extrabold text-slate-600 hover:bg-slate-100">▶</button>
+          </div>
+          <button onclick="switchTab('stats')" class="text-[11px] font-extrabold text-indigo-600 hover:underline">전체 통계 보기 →</button>
+        </div>
+
+        <div id="kpi-banner" class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+          <div onclick="switchTab('stats'); setStatsCategory('ko')" class="cursor-pointer bg-white rounded-2xl p-3 border border-slate-200/90 shadow-sm hover:border-emerald-400 transition">
+            <div class="text-xs font-extrabold text-emerald-700 flex items-center justify-between">
+              <span>📗 한글책</span>
+              <span id="kpi-month-label-1" class="text-[10px] text-slate-400 font-semibold">11월</span>
+            </div>
+            <div id="kpi-ko-main" class="text-base font-black text-slate-900 mt-1 tracking-tight">0권 <span class="text-xs font-bold text-slate-500">(0쪽)</span></div>
+          </div>
+
+          <div onclick="switchTab('stats'); setStatsCategory('en')" class="cursor-pointer bg-white rounded-2xl p-3 border border-slate-200/90 shadow-sm hover:border-blue-400 transition">
+            <div class="text-xs font-extrabold text-blue-700 flex items-center justify-between">
+              <span>📘 영어책</span>
+              <span id="kpi-month-label-2" class="text-[10px] text-slate-400 font-semibold">11월</span>
+            </div>
+            <div id="kpi-en-main" class="text-base font-black text-slate-900 mt-1 tracking-tight">0권 <span class="text-xs font-bold text-slate-500">(0쪽)</span></div>
+          </div>
+
+          <div onclick="switchTab('stats'); setStatsCategory('intensive')" class="cursor-pointer bg-white rounded-2xl p-3 border border-slate-200/90 shadow-sm hover:border-violet-400 transition">
+            <div class="text-xs font-extrabold text-violet-700 flex items-center justify-between">
+              <span>🎧 집중듣기</span>
+              <span id="kpi-month-label-3" class="text-[10px] text-slate-400 font-semibold">11월</span>
+            </div>
+            <div id="kpi-int-main" class="text-base font-black text-slate-900 mt-1 tracking-tight">0m <span class="text-xs font-bold text-slate-500">(0h 0m)</span></div>
+          </div>
+
+          <div onclick="switchTab('stats'); setStatsCategory('extensive')" class="cursor-pointer bg-white rounded-2xl p-3 border border-slate-200/90 shadow-sm hover:border-amber-400 transition">
+            <div class="text-xs font-extrabold text-amber-700 flex items-center justify-between">
+              <span>📺 흘려듣기</span>
+              <span id="kpi-month-label-4" class="text-[10px] text-slate-400 font-semibold">11월</span>
+            </div>
+            <div id="kpi-ext-main" class="text-base font-black text-slate-900 mt-1 tracking-tight">0m <span class="text-xs font-bold text-slate-500">(0h 0m)</span></div>
+          </div>
+
+          <div id="kpi-card-subtotal" onclick="switchTab('stats'); setStatsCategory('studynote')" class="col-span-2 sm:col-span-1 cursor-pointer bg-gradient-to-br from-indigo-600 to-violet-700 text-white rounded-2xl p-3 shadow-sm">
+            <div class="flex items-center justify-between text-xs font-extrabold opacity-95">
+              <span>📊 이달 영어소계</span>
+              <span id="kpi-ratio" class="text-[10px] bg-white/20 px-2 py-0.5 rounded-full font-black">한:영 1 : 0.0</span>
+            </div>
+            <div id="kpi-eng-subtotal" class="text-base font-black mt-1 tracking-tight">0m <span class="text-xs font-bold opacity-85">(0h 0m)</span></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- [D] 오늘(선택한 기준일) 기록된 내역 즉시 확인 리스트 -->
+      <div class="bg-white rounded-3xl border border-slate-200 shadow-sm p-4 sm:p-5">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-sm font-extrabold text-slate-900">
+            ✅ <span id="selected-date-label">오늘</span> 기록된 내역 (<span id="selected-date-count">0</span>건)
+          </h3>
+          <span class="text-[11px] text-slate-400">책을 누르면 시리즈 읽은책/안읽은책을 봅니다</span>
+        </div>
+        <div id="today-logs-list" class="space-y-2"></div>
+      </div>
+
+      <!-- 하루 총 학습시간 입력: 선택 기준일/아이별로 하루 합계를 영역 단위로 기록 -->
+      <details class="bg-white rounded-3xl border border-slate-200 shadow-sm">
+        <summary class="cursor-pointer list-none px-4 py-3.5 flex items-center justify-between gap-2">
+          <span class="text-sm font-extrabold text-slate-900">⏱️ 하루 학습시간 입력</span>
+          <span class="text-[11px] font-semibold text-slate-500">책별이 아닌 선택 날짜의 영역별 총시간 · 펼치기⌄</span>
+        </summary>
+        <div class="px-4 pb-4 space-y-3 border-t border-slate-100 pt-3">
+          <p class="text-[11px] leading-5 text-slate-500">
+            선택한 기준일의 <b>하루 합계</b>를 영역별로 입력합니다. 듣기 시간은 듣기 기록에서 자동 합산되므로 여기서는 입력하지 않아 중복을 막습니다.
+          </p>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <select id="daily-study-category" onchange="onDailyStudyCategoryChange()" class="px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-bold">
+              <option value="ko_reading">📗 한글책 읽기</option>
+              <option value="en_reading">📘 영어책 읽기</option>
+              <option value="math">🔢 수학</option>
+              <option value="korean">✏️ 국어</option>
+              <option value="other">📚 기타 학습</option>
+            </select>
+            <div class="flex items-center gap-2">
+              <input type="number" id="daily-study-minutes" min="0" inputmode="numeric" value="0" class="w-full px-3 py-2.5 rounded-xl border-2 border-indigo-300 text-center text-lg font-black" aria-label="하루 총 학습 시간(분)" />
+              <span class="text-sm font-bold text-slate-500 shrink-0">분</span>
+            </div>
+            <button onclick="saveDailyStudyTime()" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-extrabold shadow-sm">하루 합계 저장</button>
+          </div>
+          <div class="flex flex-wrap gap-1.5">
+            <span class="text-xs font-semibold text-slate-500 self-center mr-1">빠른 추가</span>
+            <button type="button" onclick="addDailyStudyMinutes(5)" class="px-3 py-1.5 rounded-lg bg-slate-100 text-xs font-extrabold">+5분</button>
+            <button type="button" onclick="addDailyStudyMinutes(15)" class="px-3 py-1.5 rounded-lg bg-slate-100 text-xs font-extrabold">+15분</button>
+            <button type="button" onclick="addDailyStudyMinutes(30)" class="px-3 py-1.5 rounded-lg bg-indigo-50 text-indigo-800 text-xs font-extrabold">+30분</button>
+            <button type="button" onclick="addDailyStudyMinutes(60)" class="px-3 py-1.5 rounded-lg bg-indigo-50 text-indigo-800 text-xs font-extrabold">+1시간</button>
+            <button type="button" onclick="document.getElementById('daily-study-minutes').value=0" class="px-3 py-1.5 rounded-lg bg-slate-200 text-slate-600 text-xs font-bold">초기화</button>
+          </div>
+          <div class="pt-1">
+            <div class="text-xs font-extrabold text-slate-700 mb-1.5"><span id="daily-study-date-label">오늘</span> 입력된 하루 합계</div>
+            <div id="daily-study-day-summary" class="space-y-1.5"></div>
+          </div>
+          <div class="pt-3 border-t border-slate-100 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <label for="daily-note-input" class="text-xs font-extrabold text-slate-700">📝 <span id="daily-note-date-label">오늘</span>의 메모</label>
+              <button onclick="saveDailyNote()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-xs font-extrabold">메모 저장</button>
+            </div>
+            <textarea id="daily-note-input" rows="3" placeholder="오늘의 컨디션, 읽은 책에 대한 느낌, 기억하고 싶은 일을 적어두세요. 아이를 바꾸면 각 아이의 메모를 따로 기록합니다." class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm leading-5 resize-y"></textarea>
+            <div id="daily-note-status" class="text-[11px] text-slate-400"></div>
+          </div>
+        </div>
+      </details>
+    </section>
+
+    <!-- ==================== TAB 2: 포트폴리오 & 잠수네 통계 대시보드 ==================== -->
+    <section id="tab-stats" class="hidden space-y-4">
+      <!-- 통계 영역 선택 탭 -->
+      <div class="flex flex-wrap gap-1.5 bg-white p-1.5 rounded-2xl border border-slate-200 shadow-sm">
+        <button onclick="setStatsCategory('en')" id="stat-tab-en" class="flex-1 py-2 px-3 rounded-xl text-xs font-extrabold bg-blue-600 text-white shadow">📘 영어책</button>
+        <button onclick="setStatsCategory('ko')" id="stat-tab-ko" class="flex-1 py-2 px-3 rounded-xl text-xs font-extrabold text-slate-600 hover:bg-slate-100">📗 한글책</button>
+        <button onclick="setStatsCategory('intensive')" id="stat-tab-intensive" class="flex-1 py-2 px-3 rounded-xl text-xs font-extrabold text-slate-600 hover:bg-slate-100">🎧 집중듣기</button>
+        <button onclick="setStatsCategory('extensive')" id="stat-tab-extensive" class="flex-1 py-2 px-3 rounded-xl text-xs font-extrabold text-slate-600 hover:bg-slate-100">📺 흘려듣기</button>
+        <button onclick="setStatsCategory('quarter')" id="stat-tab-quarter" class="flex-1 py-2 px-3 rounded-xl text-xs font-extrabold text-slate-600 hover:bg-slate-100">📑 분기별</button>
+        <button onclick="setStatsCategory('studynote')" id="stat-tab-studynote" class="flex-1 py-2 px-3 rounded-xl text-xs font-extrabold text-slate-600 hover:bg-slate-100">🗓️ 학습노트</button>
+      </div>
+
+      <!-- 통계 메인 렌더링 컨테이너 -->
+      <div id="stats-content-area" class="space-y-4"></div>
+
+      <!-- 통계 표에서 월/쪽수/시간 클릭 시 펼쳐지는 해당 조건 책 목록 -->
+      <div id="stats-drilldown-box" class="hidden bg-white rounded-3xl border-2 border-indigo-500 shadow-lg p-4 sm:p-5">
+        <div class="flex items-center justify-between mb-3">
+          <h4 id="stats-drilldown-title" class="text-sm sm:text-base font-extrabold text-indigo-900"></h4>
+          <button onclick="document.getElementById('stats-drilldown-box').classList.add('hidden')" class="px-3 py-1 rounded-lg bg-slate-100 text-xs font-bold text-slate-600">닫기 ✕</button>
+        </div>
+        <div id="stats-drilldown-list" class="space-y-2 max-h-96 overflow-y-auto"></div>
+      </div>
+
+      <!-- 조회 학년도는 통계 탭 맨 아래에서 변경 -->
+      <div class="bg-white/70 rounded-2xl border border-slate-200 px-4 py-2.5 flex items-center justify-between gap-2">
+        <span class="text-xs font-bold text-slate-500">조회 학년도</span>
+        <select id="school-year-select" onchange="onSchoolYearChange(this.value)" class="px-3 py-1.5 rounded-xl border border-slate-300 bg-white font-bold text-slate-700 text-xs">
+          <option value="2026">2026학년도</option>
+          <option value="2025">2025학년도</option>
+          <option value="2024">2024학년도</option>
+          <option value="2027">2027학년도</option>
+        </select>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: 읽은 책 · 듣기 목록 & 시리즈 미독 점검 ==================== -->
+    <section id="tab-history" class="hidden space-y-4">
+      <div class="bg-white rounded-3xl border border-slate-200 shadow-sm p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap gap-1.5">
+            <button onclick="setHistoryFilter('all')" id="hfilter-all" class="px-3 py-1.5 rounded-xl text-xs font-extrabold bg-slate-900 text-white">전체 기록</button>
+            <button onclick="setHistoryFilter('ko')" id="hfilter-ko" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-700">📗 한글책</button>
+            <button onclick="setHistoryFilter('en')" id="hfilter-en" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-700">📘 영어책</button>
+            <button onclick="setHistoryFilter('intensive')" id="hfilter-intensive" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-700">🎧 집중듣기</button>
+            <button onclick="setHistoryFilter('extensive')" id="hfilter-extensive" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-700">📺 흘려듣기</button>
+            <button onclick="setHistoryFilter('fav')" id="hfilter-fav" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200">😍 반응/메모 있는 책</button>
+          </div>
+          <div class="text-xs font-bold text-slate-500">
+            검색 결과: <span id="history-total-count" class="text-indigo-600 font-black">0</span>건
+          </div>
+        </div>
+
+        <div class="flex flex-col sm:flex-row gap-2">
+          <input type="text" id="history-search-input" oninput="renderHistoryList(true)" placeholder="책 제목, 시리즈명, 작가, 출판사, 메모 검색..." class="flex-1 px-3.5 py-2.5 rounded-2xl border border-slate-300 text-xs font-semibold" />
+          <select id="history-month-filter" onchange="renderHistoryList(true)" class="px-3 py-2.5 rounded-2xl border border-slate-300 text-xs font-bold bg-white">
+            <option value="">선택 학년도 전체 월 (3월~2월)</option>
+            <option value="03">3월</option>
+            <option value="04">4월</option>
+            <option value="05">5월</option>
+            <option value="06">6월</option>
+            <option value="07">7월</option>
+            <option value="08">8월</option>
+            <option value="09">9월</option>
+            <option value="10">10월</option>
+            <option value="11">11월</option>
+            <option value="12">12월</option>
+            <option value="01">1월</option>
+            <option value="02">2월</option>
+          </select>
+        </div>
+
+        <p class="text-[11px] text-indigo-600 font-semibold">
+          💡 목록에서 책을 클릭하면 내 메모 수정은 물론, <b>해당 시리즈의 전체 권수 중 읽은 책(✅)과 아직 안 읽은 책(⬜)</b>을 한눈에 확인할 수 있습니다!
+        </p>
+
+        <div id="history-list-container" class="space-y-2"></div>
+        <div class="text-center pt-2">
+          <button id="history-more-btn" onclick="loadMoreHistory()" class="hidden px-5 py-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-xs font-extrabold text-slate-700">
+            더 보기 (+50건)
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4: 클라우드(Supabase) 연동 & 데이터/PIN 설정 ==================== -->
+    <section id="tab-settings" class="hidden space-y-4">
+      <!-- 1. 무료 클라우드 DB (Supabase) 원클릭 연동 & 8,449건 업로드 -->
+      <div class="bg-white rounded-3xl border-2 border-indigo-200 shadow-sm p-5 space-y-4">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <span class="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-800">스마트폰 24시간 접속용 무료 클라우드 DB</span>
+            <h2 class="text-base sm:text-lg font-extrabold text-slate-900 mt-1">☁️ Supabase 무료 클라우드 DB 연결 & 잠수네 데이터 일괄 업로드</h2>
+            <p class="text-xs text-slate-500 mt-0.5">
+              맥북을 꺼두고 스마트폰으로만 어디서나 접속하려면 무료 Supabase 프로젝트의 URL과 Anon Key를 입력해 주세요.
+            </p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="text-xs font-bold text-slate-700">Supabase Project URL</label>
+            <input type="text" id="set-supabase-url" placeholder="https://xxxxxxxxxxxx.supabase.co" class="w-full mt-1 px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-mono" />
+          </div>
+          <div>
+            <label class="text-xs font-bold text-slate-700">Supabase Publishable / Anon Key</label>
+            <input type="password" id="set-supabase-key" placeholder="sb_publishable_... 또는 eyJ... (service_role은 금지)" class="w-full mt-1 px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-mono" />
+          </div>
+        </div>
+
+        <div class="flex flex-wrap gap-2">
+          <button onclick="saveCloudConfig()" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold shadow">
+            1️⃣ 클라우드 연결정보 저장 및 테스트
+          </button>
+          <button onclick="uploadAllSeedToSupabase()" id="btn-upload-supabase" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow">
+            2️⃣ 잠수네 백업 8,449건 클라우드 DB로 일괄 업로드
+          </button>
+          <button onclick="copySupabaseSql()" class="px-3.5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">
+            📋 Supabase 테이블 생성 SQL 복사하기
+          </button>
+          <a href="/schema.sql" target="_blank" class="px-3.5 py-2.5 rounded-xl bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-bold">
+            📄 SQL 파일 직접 열기
+          </a>
+        </div>
+        <p class="text-[11px] text-slate-500">복사가 안 되면 [SQL 파일 직접 열기]를 눌러 새 탭에서 내용을 모두 선택해 복사하세요. Supabase 왼쪽 메뉴의 SQL Editor에 붙여넣고 Run을 누르면 됩니다.</p>
+        <div id="supabase-sync-status" class="text-xs font-semibold text-slate-600 bg-slate-50 p-3 rounded-xl border border-slate-200">
+          현재 상태: 로컬/내장 시드 DB로 즉시 동작 중입니다. (루아·리아 기록 총 8,449건 탑재 완료)
+        </div>
+      </div>
+
+      <!-- 2. 한글책 도서 검색 보조 API 키 (알라딘 / 카카오 무료 API) -->
+      <div class="bg-white rounded-3xl border border-slate-200 shadow-sm p-5 space-y-3">
+        <h3 class="text-base font-extrabold text-slate-900">📚 도서 바코드 검색 API 설정 (선택사항)</h3>
+        <p class="text-xs text-slate-500">ISBN 입력 시 Google Books·Open Library를 우선 조회합니다. 한글책 검색 보완을 위해 알라딘 TTBKey 또는 카카오 REST API 키를 선택적으로 설정할 수 있습니다. 내 도서관 기록은 외부 검색 결과가 없을 때 참고용으로만 선택됩니다.</p>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="text-xs font-bold text-slate-700">알라딘 Open API TTBKey (선택)</label>
+            <input type="text" id="set-aladin-key" placeholder="ttb..." class="w-full mt-1 px-3.5 py-2 rounded-xl border border-slate-300 text-xs" />
+          </div>
+          <div>
+            <label class="text-xs font-bold text-slate-700">카카오 도서 검색 REST API 키 (선택)</label>
+            <input type="text" id="set-kakao-key" placeholder="카카오 REST API 키" class="w-full mt-1 px-3.5 py-2 rounded-xl border border-slate-300 text-xs" />
+          </div>
+          <div>
+            <label class="text-xs font-bold text-slate-700">Google Books API 키 (선택, 검색 한도 향상)</label>
+            <input type="text" id="set-google-key" placeholder="Google Books API 키" class="w-full mt-1 px-3.5 py-2 rounded-xl border border-slate-300 text-xs" />
+          </div>
+        </div>
+        <p class="text-[11px] leading-5 text-slate-500">
+          AR 지수와 Lexile은 무료 도서 API에 포함되지 않아 자동으로 가져올 수 없습니다. 영어책을 등록할 때 AR BookFinder/Lexile 검색 버튼으로 확인해 입력해 주세요.
+        </p>
+        <button onclick="saveApiAndPinSettings()" class="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-extrabold">API 및 PIN 설정 저장</button>
+      </div>
+
+      <!-- 3. 4자리 PIN 번호 관리 (엄마용 / 루아용 / 리아용) -->
+      <div class="bg-white rounded-3xl border border-slate-200 shadow-sm p-5 space-y-3">
+        <h3 class="text-base font-extrabold text-slate-900">🔐 4자리 PIN 암호 설정 (엄마용 vs 아이용 권한 분리)</h3>
+        <p class="text-xs text-slate-500">아이용 PIN으로 접속하면 본인 기록 입력과 통계 조회만 가능하며, 삭제 버튼과 설정 메뉴가 자동으로 숨겨집니다.</p>
+        <div class="grid grid-cols-3 gap-3 max-w-md">
+          <div>
+            <label class="text-xs font-bold text-slate-700">엄마용 PIN (전체관리)</label>
+            <input type="text" id="set-parent-pin" maxlength="4" value="0000" class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-300 text-center font-black text-sm" />
+          </div>
+          <div>
+            <label class="text-xs font-bold text-slate-700">루아용 PIN (입력전용)</label>
+            <input type="text" id="set-rua-pin" maxlength="4" value="1111" class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-300 text-center font-black text-sm" />
+          </div>
+          <div>
+            <label class="text-xs font-bold text-slate-700">리아용 PIN (입력전용)</label>
+            <input type="text" id="set-ria-pin" maxlength="4" value="2222" class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-300 text-center font-black text-sm" />
+          </div>
+        </div>
+        <button onclick="saveApiAndPinSettings()" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-extrabold">PIN 번호 저장</button>
+      </div>
+
+      <!-- 4. 백업 내보내기 & 잠수네 엑셀/JSON 추가 가져오기 -->
+      <div class="bg-white rounded-3xl border border-slate-200 shadow-sm p-5 space-y-3">
+        <h3 class="text-base font-extrabold text-slate-900">💾 데이터 백업 다운로드 & 가져오기 (Import / Export)</h3>
+        <div class="flex flex-wrap items-center gap-2">
+          <label class="text-xs font-bold text-slate-600" for="export-range-select">내보낼 기간</label>
+          <select id="export-range-select" class="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold max-w-full">
+            <option value="all">전체 기록</option>
+          </select>
+        </div>
+        <p class="text-[11px] text-slate-500">선택한 기간의 독서·듣기·하루 학습시간·일별 메모를 JSON으로 저장합니다. CSV는 해당 기간의 독서 기록입니다.</p>
+        <div class="flex flex-wrap gap-2">
+          <button onclick="exportAllDataJson()" class="px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-extrabold">
+            📥 선택 기간 JSON 백업본 다운로드
+          </button>
+          <button onclick="exportReadingCsv()" class="px-4 py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-extrabold">
+            📊 선택 기간 독서기록 CSV 다운로드
+          </button>
+          <label class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-extrabold cursor-pointer">
+            📤 JSON 백업 파일 불러오기
+            <input type="file" accept=".json" onchange="importJsonBackup(event)" class="hidden" />
+          </label>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 화면 맨 하단 유틸리티 바 (엄마모드 잠금 / 아이폰·PC 뷰 전환 / 통합비교표 참고) ==================== -->
+    <footer class="mt-6 pt-4 pb-2 border-t border-slate-200/80 flex flex-wrap items-center justify-center gap-2 text-xs text-slate-500">
+      <button id="role-badge" onclick="lockPin()" class="px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-700 font-bold shadow-sm hover:bg-slate-50">
+        엄마모드 🔓 (PIN 전환)
+      </button>
+      <button id="view-mode-toggle-btn" onclick="toggleViewMode()" class="px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-700 font-bold shadow-sm hover:bg-slate-50">
+        📱 아이폰뷰로 보기
+      </button>
+      <span id="sync-badge" class="px-2.5 py-1.5 rounded-xl bg-emerald-50 text-emerald-700 font-semibold border border-emerald-200 text-[11px]">
+        DB 연결됨
+      </span>
+      <div class="w-full text-center text-[11px] leading-5 text-slate-400 pt-1">
+        AR 지수별 미국 학년 참고: 1점대 ≈ 1학년 · 2점대 ≈ 2학년 · 3점대 ≈ 3학년 · 4점대 ≈ 4학년 · 5점대 ≈ 5학년 · 6.0 이상 ≈ 6학년 이상
+      </div>
+    </footer>
+
+  </main>
+
+  <!-- ==================== 4. 책 상세 & 시리즈(읽은책 ✅ vs 안읽은책 ⬜) 모달 ==================== -->
+  <div id="book-detail-modal" class="fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 hidden">
+    <div class="bg-white rounded-t-3xl sm:rounded-3xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-5 space-y-4 shadow-2xl">
+      <div id="book-detail-content"></div>
+    </div>
+  </div>
+
+  <!-- ==================== 4-2. 영어 레벨 통합 비교표 (AR · Lexile · CEFR · 학원 · 잠수네) 모달 ==================== -->
+  <div id="level-chart-modal" class="fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4 hidden">
+    <div class="bg-white rounded-3xl max-w-5xl w-full max-h-[92vh] overflow-y-auto p-4 sm:p-6 space-y-4 shadow-2xl">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
+        <div>
+          <span class="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900">AR · Lexile · CEFR · 어학원 · 잠수네 통합 기준</span>
+          <h3 class="text-base sm:text-lg font-black text-slate-900 mt-1">📊 영어 레벨 통합 비교표 & 루아·리아 현재 레벨 설정</h3>
+        </div>
+        <button onclick="closeLevelChartModal()" class="px-3.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-extrabold text-slate-700">닫기 ✕</button>
+      </div>
+
+      <!-- 루아 / 리아 현재 통합 레벨 지정 바 -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-indigo-50/70 p-3.5 rounded-2xl border border-indigo-200">
+        <div class="flex items-center justify-between gap-2 bg-white p-2.5 rounded-xl border border-indigo-100">
+          <div>
+            <div class="text-xs font-extrabold text-indigo-900">🌙 달빛루아 현재 레벨</div>
+            <div class="text-[11px] text-slate-500">레벨테스트 결과 또는 현재 진행 단계</div>
+          </div>
+          <select id="select-rua-level" onchange="saveChildLevel('rua', this.value)" class="px-3 py-1.5 rounded-xl border-2 border-indigo-500 text-xs font-black text-indigo-900 bg-indigo-50">
+            <option value="Pre-A1">입문 (Pre-A1↓ · AR 0.1~1.5)</option>
+            <option value="적응1">적응1 (Pre-A1~A1 · AR 1.6~2.0)</option>
+            <option value="적응2">적응2 (A1 · AR 2.1~2.4)</option>
+            <option value="발전1" selected>발전1 (A1~A2 · AR 2.5~3.7 · 450~650L)</option>
+            <option value="발전2">발전2 (A2~B1 · AR 3.3~5.0 · 600~800L)</option>
+            <option value="심화1">심화1 (B1 · AR 4.5~6.0 · 750~900L)</option>
+            <option value="심화2">심화2 (B1 · AR 4.5~6.0 · 750~900L)</option>
+            <option value="심화3">심화3 (B1+~B2 · AR 5.5~7.4 · 850~1000L)</option>
+            <option value="고수1">고수1 (B1+~B2 · AR 6.7~9.0 · 950~1100L)</option>
+            <option value="고수2">고수2 (B2~B2+ · AR 8.2~12.2 · 1050~1250L)</option>
+            <option value="고수3">고수3 (C1~C2 · AR 11.0~13.5+ · 1200L+)</option>
+          </select>
+        </div>
+
+        <div class="flex items-center justify-between gap-2 bg-white p-2.5 rounded-xl border border-amber-100">
+          <div>
+            <div class="text-xs font-extrabold text-amber-900">⭐ 별빛리아 현재 레벨</div>
+            <div class="text-[11px] text-slate-500">레벨테스트 결과 또는 현재 진행 단계</div>
+          </div>
+          <select id="select-ria-level" onchange="saveChildLevel('ria', this.value)" class="px-3 py-1.5 rounded-xl border-2 border-amber-500 text-xs font-black text-amber-900 bg-amber-50">
+            <option value="Pre-A1" selected>입문 (Pre-A1↓ · AR 0.1~1.5 · BR~60L)</option>
+            <option value="적응1">적응1 (Pre-A1~A1 · AR 1.6~2.0)</option>
+            <option value="적응2">적응2 (A1 · AR 2.1~2.4)</option>
+            <option value="발전1">발전1 (A1~A2 · AR 2.5~3.7)</option>
+            <option value="발전2">발전2 (A2~B1 · AR 3.3~5.0)</option>
+            <option value="심화1">심화1 (B1 · AR 4.5~6.0)</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- 인터랙티브 요약 표 (루아/리아 현재 레벨 하이라이트) -->
+      <div class="overflow-x-auto">
+        <table class="w-full jamsune-table text-xs" id="interactive-level-table"></table>
+      </div>
+
+      <!-- 원본 고화질 통합 비교표 이미지 -->
+      <div class="space-y-1.5">
+        <div class="text-xs font-extrabold text-slate-700">📌 원본 영어 레벨 통합 비교표 (터치하여 확대 가능)</div>
+        <a href="/level_chart.jpg" target="_blank" class="block rounded-2xl overflow-hidden border border-slate-200 shadow-sm">
+          <img src="/level_chart.jpg" alt="영어 레벨 통합 비교표" class="w-full h-auto" />
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 5. 하단 고정 모바일 탭 내비게이션 ==================== -->
+  <nav class="fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur border-t border-slate-200 shadow-lg">
+    <div class="max-w-lg mx-auto grid grid-cols-4 text-center">
+      <button onclick="switchTab('record')" id="nav-record" class="py-2.5 flex flex-col items-center justify-center text-indigo-600 font-extrabold">
+        <span class="text-lg">📷</span>
+        <span class="text-[11px] mt-0.5">바코드·기록</span>
+      </button>
+      <button onclick="switchTab('stats')" id="nav-stats" class="py-2.5 flex flex-col items-center justify-center text-slate-500 font-semibold">
+        <span class="text-lg">📊</span>
+        <span class="text-[11px] mt-0.5">포트폴리오</span>
+      </button>
+      <button onclick="switchTab('history')" id="nav-history" class="py-2.5 flex flex-col items-center justify-center text-slate-500 font-semibold">
+        <span class="text-lg">📖</span>
+        <span class="text-[11px] mt-0.5">읽은책</span>
+      </button>
+      <button onclick="switchTab('settings')" id="nav-settings" class="py-2.5 flex flex-col items-center justify-center text-slate-500 font-semibold">
+        <span class="text-lg">☁️</span>
+        <span class="text-[11px] mt-0.5">클라우드·설정</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- 토스트 알림 -->
+  <div id="toast-box" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2.5 rounded-2xl bg-slate-900 text-white text-xs font-extrabold shadow-xl"></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
