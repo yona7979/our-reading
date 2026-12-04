@@ -21,7 +21,8 @@ jobs:
       - name: Install Supabase CLI
         uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 3.5.0
+          github-token: ${{ secrets.GITHUB_TOKEN }}
       - name: Deploy book lookup Edge Function
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
