@@ -57,6 +57,12 @@ const STATE = {
   hasLocalBackend: false,
   html5QrCode: null,
   cameraScanning: false,
+  coverOcrFallbackActive: false,
+  coverOcrFallbackAttempts: 0,
+  coverOcrFallbackTimer: null,
+  coverOcrFallbackRunning: false,
+  coverOcrWorker: null,
+  coverOcrWorkerPromise: null,
   lastScannedCode: "",
   lastScannedTime: 0
 };
@@ -1188,7 +1194,7 @@ function createQueueItemFromBook(book) {
   };
 }
 
-async function handleBarcodeOrSearch(rawCode) {
+async function handleBarcodeOrSearch(rawCode, options = {}) {
   const inputEl = document.getElementById("barcode-search-input");
   const query = (rawCode || inputEl.value || "").trim();
   if (!query) return;
@@ -1301,7 +1307,7 @@ async function handleBarcodeOrSearch(rawCode) {
       };
       STATE.scanQueue[idx] = merged;
 
-      if (document.getElementById("instant-save-toggle").checked) {
+      if (!options.skipInstantSave && document.getElementById("instant-save-toggle").checked) {
         saveQueueItem(merged, true);
         STATE.scanQueue.splice(idx, 1);
       }
@@ -1879,70 +1885,87 @@ function loadCoverOcrLibrary() {
   return window.__coverOcrLoadPromise;
 }
 
-function prepareCoverImageForOcr(file) {
-  return new Promise((resolve, reject) => {
-    const image = new Image();
-    const objectUrl = URL.createObjectURL(file);
-    const cleanUp = () => URL.revokeObjectURL(objectUrl);
-    image.onload = () => {
-      const maxSide = 1400;
-      const scale = Math.min(1, maxSide / Math.max(image.naturalWidth, image.naturalHeight));
-      const canvas = document.createElement("canvas");
-      canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
-      canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
-      const context = canvas.getContext("2d");
-      if (!context) {
-        cleanUp();
-        reject(new Error("Could not prepare cover image"));
-        return;
-      }
-      context.drawImage(image, 0, 0, canvas.width, canvas.height);
-      cleanUp();
-      resolve(canvas);
-    };
-    image.onerror = () => {
-      cleanUp();
-      reject(new Error("Could not read cover image"));
-    };
-    image.src = objectUrl;
-  });
+function captureCameraFrameForOcr() {
+  const video = document.querySelector("#qr-reader video");
+  if (!video || video.readyState < 2 || !video.videoWidth || !video.videoHeight) return null;
+
+  const maxSide = 1400;
+  const scale = Math.min(1, maxSide / Math.max(video.videoWidth, video.videoHeight));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(video.videoWidth * scale));
+  canvas.height = Math.max(1, Math.round(video.videoHeight * scale));
+  const context = canvas.getContext("2d");
+  if (!context) return null;
+  context.drawImage(video, 0, 0, canvas.width, canvas.height);
+  return canvas;
 }
 
-async function recognizeBookCover(event) {
-  const fileInput = event.currentTarget;
-  const file = fileInput.files?.[0];
-  const status = document.getElementById("cover-ocr-status");
-  if (!file) return;
-
-  status.classList.remove("hidden");
-  status.textContent = "표지에서 제목을 읽는 중입니다. 첫 사용은 OCR 엔진을 불러오느라 조금 걸릴 수 있어요…";
-  try {
+async function getCoverOcrWorker() {
+  if (STATE.coverOcrWorker) return STATE.coverOcrWorker;
+  if (STATE.coverOcrWorkerPromise) return STATE.coverOcrWorkerPromise;
+  STATE.coverOcrWorkerPromise = (async () => {
     const tesseract = await loadCoverOcrLibrary();
-    const image = await prepareCoverImageForOcr(file);
-    const result = await tesseract.recognize(image, "eng", {
-      logger: (message) => {
-        if (message.status === "recognizing text") {
-          status.textContent = `표지 글자 인식 중… ${Math.round((message.progress || 0) * 100)}%`;
-        }
-      }
-    });
-    const title = suggestBookTitleFromCoverText(result.data?.text || "");
-    if (!title) {
-      status.textContent = "표지에서 제목을 찾지 못했어요. 책 제목을 검색창에 직접 입력해 주세요.";
-      showToast("표지 글자를 읽지 못했습니다. 제목을 직접 입력해 주세요.");
-      return;
-    }
-
-    const searchInput = document.getElementById("barcode-search-input");
-    searchInput.value = title;
-    searchInput.focus();
-    status.textContent = `인식한 제목: ${title} · 맞는지 확인한 뒤 조회를 눌러 주세요.`;
-    showToast(`📕 표지에서 ‘${title}’을(를) 읽었습니다. 확인 후 조회하세요.`);
-  } catch (error) {
-    status.textContent = "표지를 인식하지 못했어요. 밝은 곳에서 제목이 선명하게 보이도록 다시 찍거나 직접 입력해 주세요.";
-    showToast("표지 인식에 실패했습니다. 제목을 직접 입력해 주세요.");
+    return await tesseract.createWorker("eng");
+  })();
+  try {
+    STATE.coverOcrWorker = await STATE.coverOcrWorkerPromise;
+    return STATE.coverOcrWorker;
   } finally {
-    fileInput.value = "";
+    STATE.coverOcrWorkerPromise = null;
+  }
+}
+
+function scheduleCoverOcrFallback(delay = 4500) {
+  if (!STATE.cameraScanning) return;
+  STATE.coverOcrFallbackActive = true;
+  clearTimeout(STATE.coverOcrFallbackTimer);
+  STATE.coverOcrFallbackTimer = setTimeout(attemptAutomaticCoverOcr, delay);
+}
+
+async function attemptAutomaticCoverOcr() {
+  if (!STATE.cameraScanning || !STATE.coverOcrFallbackActive || STATE.coverOcrFallbackRunning) return;
+  STATE.coverOcrFallbackRunning = true;
+  const status = document.getElementById("cover-ocr-status");
+  status.classList.remove("hidden");
+  status.textContent = STATE.coverOcrFallbackAttempts === 0
+    ? "바코드를 못 찾았어요. 책을 앞표지 쪽으로 돌리면 제목을 자동으로 읽습니다…"
+    : "앞표지의 제목을 자동으로 읽는 중입니다…";
+
+  let title = "";
+  try {
+    const frame = captureCameraFrameForOcr();
+    if (frame) {
+      const worker = await getCoverOcrWorker();
+      if (!STATE.cameraScanning || !STATE.coverOcrFallbackActive) return;
+      const result = await worker.recognize(frame);
+      if (!STATE.cameraScanning || !STATE.coverOcrFallbackActive) return;
+      title = suggestBookTitleFromCoverText(result.data?.text || "");
+    }
+  } catch (_error) {
+    // Keep barcode scanning active if on-device OCR is unavailable.
+  } finally {
+    STATE.coverOcrFallbackRunning = false;
+  }
+
+  if (!STATE.cameraScanning || !STATE.coverOcrFallbackActive) return;
+  if (title) {
+    STATE.coverOcrFallbackActive = false;
+    clearTimeout(STATE.coverOcrFallbackTimer);
+    status.textContent = `표지에서 ‘${title}’을(를) 읽었습니다. 검색 결과를 불러옵니다…`;
+    showToast(`📕 표지 제목 인식: ${title}`);
+    stopCameraScanner(true);
+    // Do not instant-save OCR guesses; let the user review the result first.
+    handleBarcodeOrSearch(title, { skipInstantSave: true });
+    return;
+  }
+
+  STATE.coverOcrFallbackAttempts += 1;
+  if (STATE.coverOcrFallbackAttempts < 5) {
+    status.textContent = "앞표지 제목이 선명하게 보이도록 비춰 주세요. 인식되면 자동으로 검색합니다…";
+    scheduleCoverOcrFallback();
+  } else {
+    STATE.coverOcrFallbackActive = false;
+    status.textContent = "표지 제목을 읽지 못했어요. 카메라는 계속 바코드를 찾습니다. 검색창에 제목을 직접 입력할 수도 있어요.";
   }
 }
 
@@ -1958,6 +1981,8 @@ async function startCameraScanner() {
   const box = document.getElementById("camera-scanner-box");
   box.classList.remove("hidden");
   STATE.cameraScanning = true;
+  STATE.coverOcrFallbackActive = false;
+  STATE.coverOcrFallbackAttempts = 0;
   document.getElementById("camera-btn").innerHTML = "<span>⏹️ 카메라 스캔 중지</span>";
 
   try {
@@ -1987,16 +2012,23 @@ async function startCameraScanner() {
       },
       () => {}
     );
+    if (STATE.cameraScanning) {
+      scheduleCoverOcrFallback(7000);
+    }
   } catch (err) {
     showToast("카메라 권한을 허용해 주세요 (HTTPS 또는 localhost에서 작동).");
     stopCameraScanner();
   }
 }
 
-async function stopCameraScanner() {
+async function stopCameraScanner(preserveOcrStatus = false) {
   const box = document.getElementById("camera-scanner-box");
   box.classList.add("hidden");
   STATE.cameraScanning = false;
+  STATE.coverOcrFallbackActive = false;
+  clearTimeout(STATE.coverOcrFallbackTimer);
+  STATE.coverOcrFallbackTimer = null;
+  if (!preserveOcrStatus) document.getElementById("cover-ocr-status").classList.add("hidden");
   document.getElementById("camera-btn").innerHTML = "<span>📷 스마트폰 카메라 바코드 스캔</span>";
   if (STATE.html5QrCode) {
     try {
