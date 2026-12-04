@@ -428,7 +428,7 @@ class OurReadingHandler(http.server.SimpleHTTPRequestHandler):
                 except Exception:
                     pass
 
-            # Aladin public web search (no API key): 한국책뿐 아니라 영어 원서도 보완합니다.
+            # Aladin public web search (no API key): ISBN/영문 제목 검색도 보완합니다.
             if search_term:
                 try:
                     aladin_query = search_term

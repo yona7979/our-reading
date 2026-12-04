@@ -125,7 +125,10 @@ async function searchAladin(term, limit = 10) {
 async function searchGoogle(query, isbn) {
   const results = [];
   const gq = isbn ? `isbn:${isbn}` : query;
-  const data = await fetchJson("https://www.googleapis.com/books/v1/volumes?q=" + encodeURIComponent(gq) + "&maxResults=8");
+  const googleKey = process.env.GOOGLE_BOOKS_API_KEY || "";
+  let googleUrl = "https://www.googleapis.com/books/v1/volumes?q=" + encodeURIComponent(gq) + "&maxResults=8";
+  if (googleKey) googleUrl += "&key=" + encodeURIComponent(googleKey);
+  const data = await fetchJson(googleUrl);
   for (const item of data.items || []) {
     const vi = item.volumeInfo || {};
     let title = vi.title || "";
