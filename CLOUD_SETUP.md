@@ -87,16 +87,34 @@
 
 ---
 
-## 5. 스마트폰에서 열 수 있는 HTTPS 주소 만들기 (가장 쉬운 방법)
+## 5. GitHub에 올리고 Netlify 자동 배포 연결
 
-1. https://app.netlify.com/drop 접속
-2. Finder에서 **프로젝트 루트 폴더**를 찾습니다:  
-   `/Users/yona/Desktop/our-reading`
-3. **폴더 전체를 화면 가운데로 끌어다 놓습니다.**  
-   (루트에 있는 `netlify.toml`이 `public`을 웹으로, `netlify/functions`를 도서검색 API로 올려줍니다. `public`만 올리면 한국책 검색이 안 됩니다.)
-4. 잠시 기다리면 `https://xxxxxxx.netlify.app` 주소가 나옵니다.
-5. 그 주소를 아이폰 사파리에서 엽니다.
-6. 사파리 공유 버튼 → **`홈 화면에 추가`**를 누르면 앱처럼 아이콘이 생깁니다.
+Netlify Drop은 화면 파일만 올리기 쉽고, 도서 검색 Function을 놓치기 쉬워서 **GitHub 연결 배포를 권장**합니다.
+
+### A. GitHub 비공개 저장소 만들기
+
+1. https://github.com/new 접속
+2. Owner `yona7979`, 저장소 이름 `our-reading`
+3. **Private** 선택
+4. README, .gitignore, License는 추가하지 않고 **Create repository** 누르기
+5. 저장소 URL을 복사합니다. 예: `https://github.com/yona7979/our-reading.git`
+6. 로컬 프로젝트를 이 주소에 push해야 합니다. 프로젝트에는 Git 이력이 이미 준비되어 있고, `data/`와 `public/seed_data.json`은 제외되어 있습니다.
+
+### B. Netlify에서 GitHub 저장소 연결
+
+1. https://app.netlify.com 에 로그인 → **Add new site** → **Import an existing project**
+2. **GitHub** 선택 후 권한 승인
+3. `yona7979/our-reading` 저장소 선택
+4. Netlify가 루트의 `netlify.toml`을 읽도록 두고 배포합니다. 설정 파일이 `public` 폴더와 `netlify/functions` 검색 API를 지정합니다.
+5. 배포가 끝나면 HTTPS 주소가 나옵니다. 이후 코드를 바꿔 GitHub에 push하면 같은 주소로 자동 배포됩니다.
+
+### C. 아이폰에서 앱처럼 열기
+
+1. 발급된 `https://xxxx.netlify.app` 주소를 아이폰 사파리에서 엽니다.
+2. 사파리 공유 버튼 → **홈 화면에 추가**
+3. 아이폰에서 Supabase URL과 Publishable key를 한 번 설정하면, 맥북이 꺼져도 계속 기록됩니다.
+
+Google Books 검색 한도 개선을 위해 API 키를 만들었다면 Netlify **Site configuration → Environment variables**에 `GOOGLE_BOOKS_API_KEY` 이름으로 추가하고 재배포합니다. 키를 GitHub 파일이나 브라우저 코드에 직접 넣지 마세요.
 
 ### 아이폰에서 처음 열 때 할 일
 
@@ -121,9 +139,9 @@
 3. **Google Books API** 검색 → **Enable**
 4. **Credentials → Create credentials → API key**
 5. 만들어진 키를 복사
-6. 앱 **☁️ 클라우드·설정** 탭의 `Google Books API 키 (선택)` 칸에 넣고 저장
+6. Netlify **Site configuration → Environment variables**에 이름 `GOOGLE_BOOKS_API_KEY`, 값은 복사한 키로 저장하고 재배포
 
-이미 Open Library 검색이 함께 들어가 있어서, 키가 없어도 영어책 대부분은 검색됩니다.
+이미 Open Library와 Aladin 공개 검색도 함께 조회합니다. 다만 어느 공개 도서 DB도 모든 판본을 다 포함하지는 않으며, AR/Lexile은 AR BookFinder/Lexile 검색 버튼으로 확인해 입력해야 합니다.
 
 ---
 
