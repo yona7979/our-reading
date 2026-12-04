@@ -1,9 +1,0 @@
-[build]
-  command = ""
-  publish = "public"
-  functions = "netlify/functions"
-
-[[redirects]]
-  from = "/api/lookup/isbn"
-  to = "/.netlify/functions/lookup-isbn"
-  status = 200

@@ -290,10 +290,10 @@ async function bootstrapData() {
     STATE.hasLocalBackend = false;
   }
 
-  // 2) If no local backend (e.g. hosted on Vercel/Netlify static), load seed_data.json + localStorage / Supabase
+  // 2) If no local backend (e.g. GitHub Pages), load optional seed_data.json + localStorage / Supabase
   if (!STATE.hasLocalBackend) {
     try {
-      const res = await fetch("/seed_data.json");
+      const res = await fetch(new URL("seed_data.json", document.baseURI));
       if (res.ok) {
         const seed = await res.json();
         STATE.books = seed.books || [];
@@ -1233,18 +1233,25 @@ async function handleBarcodeOrSearch(rawCode) {
   STATE.scanQueue.unshift(placeholder);
   renderScanQueue();
 
-  // 3) Query external catalog first. Local Mac server and Netlify Function both expose /api/lookup/isbn.
+  // 3) Query external catalog first. Local mode uses Python API; GitHub Pages mode uses Supabase Edge Function.
   try {
     let foundBook = null;
     let externalCandidates = null;
-    const url = isIsbn
-      ? `/api/lookup/isbn?isbn=${encodeURIComponent(cleanIsbn)}`
-      : `/api/lookup/isbn?q=${encodeURIComponent(query)}`;
+    let catalogRequestSucceeded = false;
     try {
-      const res = await fetch(url);
+      const params = new URLSearchParams(isIsbn ? { isbn: cleanIsbn } : { q: query });
+      const localUrl = `/api/lookup/isbn?${params.toString()}`;
+      const cloudUrl = `${(STATE.settings.supabase_url || "").replace(/\/$/, "")}/functions/v1/book-lookup?${params.toString()}`;
+      const res = STATE.hasLocalBackend
+        ? await fetch(localUrl)
+        : (STATE.settings.supabase_url && STATE.settings.supabase_anon_key
+          ? await fetch(cloudUrl, { headers: supabaseHeaders(STATE.settings.supabase_anon_key) })
+          : null);
+      if (!res) throw new Error("클라우드 연결 후 외부 검색을 이용할 수 있습니다.");
       const contentType = res.headers.get("content-type") || "";
       if (res.ok && contentType.includes("application/json")) {
         const data = await res.json();
+        catalogRequestSucceeded = data.ok !== false;
         if (data.external_results && data.external_results.length > 0) {
           if (!isIsbn && data.external_results.length > 1) {
             // Partial title searches can match several editions/books. Ask the user to choose instead of guessing.
@@ -1257,7 +1264,7 @@ async function handleBarcodeOrSearch(rawCode) {
     } catch (e) {}
 
     // Static host without the function: fall back to direct browser lookups.
-    if (!foundBook && !externalCandidates) {
+    if (!foundBook && !externalCandidates && !catalogRequestSucceeded) {
       foundBook = await lookupBookDirectlyInBrowser(isIsbn ? cleanIsbn : "", query);
     }
 
@@ -1852,7 +1859,11 @@ async function startCameraScanner() {
     }
     await STATE.html5QrCode.start(
       { facingMode: "environment" },
-      { fps: 12, qrbox: { width: 260, height: 110 } },
+      {
+        fps: 15,
+        qrbox: { width: 300, height: 110 },
+        formatsToSupport: [Html5QrcodeSupportedFormats.EAN_13]
+      },
       (decodedText) => {
         const clean = (decodedText || "").replace(/[^0-9]/g, "");
         if (clean.length === 13 && (clean.startsWith("978") || clean.startsWith("979"))) {
@@ -1863,6 +1874,7 @@ async function startCameraScanner() {
           STATE.lastScannedCode = clean;
           STATE.lastScannedTime = now;
           showToast(`📷 바코드 인식 성공! (${clean})`);
+          stopCameraScanner();
           handleBarcodeOrSearch(clean);
         }
       },
@@ -2360,6 +2372,16 @@ async function searchExternalSeriesBooks(seriesName, title, author) {
   if (STATE.hasLocalBackend) {
     try {
       const res = await fetch(`/api/lookup/series?series=${encodeURIComponent(normalizedSeries)}&title=${encodeURIComponent(title)}&author=${encodeURIComponent(cleanAuthor)}`);
+      if (res.ok) {
+        const data = await res.json();
+        extBooks = data.external_series_books || [];
+      }
+    } catch (e) {}
+  } else if (STATE.settings.supabase_url && STATE.settings.supabase_anon_key) {
+    try {
+      const params = new URLSearchParams({ mode: "series", series: normalizedSeries, title, author: cleanAuthor });
+      const endpoint = `${STATE.settings.supabase_url.replace(/\/$/, "")}/functions/v1/book-lookup?${params.toString()}`;
+      const res = await fetch(endpoint, { headers: supabaseHeaders(STATE.settings.supabase_anon_key) });
       if (res.ok) {
         const data = await res.json();
         extBooks = data.external_series_books || [];
@@ -3566,6 +3588,8 @@ async function saveCloudConfig() {
     if (failed.length === 0) {
       statusEl.textContent = "✅ Supabase 연결 성공! 6개 테이블도 모두 확인했습니다. 이제 [2️⃣ 잠수네 백업 ... 클라우드 DB로 일괄 업로드]를 누르시면 됩니다.";
       document.getElementById("sync-badge").textContent = "☁️ 클라우드 연결됨";
+      await pullFromSupabaseIfAvailable();
+      refreshAllViews();
       showToast("☁️ Supabase 연결 및 테이블 확인 완료!");
       return;
     }
@@ -3586,7 +3610,7 @@ async function saveCloudConfig() {
 async function copySupabaseSql() {
   let sql = "";
   try {
-    const res = await fetch("/schema.sql");
+    const res = await fetch(new URL("schema.sql", document.baseURI));
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     sql = await res.text();
     if (!sql || sql.length < 100) throw new Error("SQL 내용이 비어 있습니다.");
@@ -3618,7 +3642,7 @@ async function copySupabaseSql() {
     if (copied) {
       showToast("📋 SQL을 복사했습니다! Supabase > SQL Editor에 붙여넣고 Run을 누르세요.");
     } else {
-      window.open("/schema.sql", "_blank");
+      window.open(new URL("schema.sql", document.baseURI).href, "_blank");
       showToast("클립보드를 사용할 수 없어 SQL 파일을 새 탭에 열었습니다. 내용을 모두 선택해 복사하세요.");
     }
   }
@@ -3765,38 +3789,53 @@ async function postChunksToSupabase(endpoint, rows, chunkSize, headers, statusEl
   }
 }
 
+async function fetchAllSupabaseRows(table, order, key) {
+  const rows = [];
+  const pageSize = 1000;
+  const maxRows = 100000;
+  for (let offset = 0; offset < maxRows; offset += pageSize) {
+    const params = new URLSearchParams({ select: "*", order, limit: String(pageSize), offset: String(offset) });
+    const response = await fetch(`${(STATE.settings.supabase_url || "").replace(/\/$/, "")}/rest/v1/${table}?${params}`, {
+      headers: supabaseHeaders(key)
+    });
+    if (!response.ok) throw new Error(`Supabase ${table} 조회 실패 (HTTP ${response.status})`);
+    const page = await response.json();
+    rows.push(...page);
+    if (page.length < pageSize) break;
+  }
+  return rows;
+}
+
 async function pullFromSupabaseIfAvailable() {
   const url = (STATE.settings.supabase_url || "").replace(/\/$/, "");
   const key = STATE.settings.supabase_anon_key || "";
   if (!url || !key) return;
   try {
-    const headers = supabaseHeaders(key);
-    const bRes = await fetch(`${url}/rest/v1/books?select=*&order=id.desc&limit=6000`, { headers });
-    const rRes = await fetch(`${url}/rest/v1/reading_logs?select=*&order=read_date.desc,id.desc&limit=8000`, { headers });
-    const lRes = await fetch(`${url}/rest/v1/listening_logs?select=*&order=logged_date.desc,id.desc&limit=5000`, { headers });
-    const dRes = await fetch(`${url}/rest/v1/daily_study_logs?select=*&order=study_date.desc,id.desc&limit=5000`, { headers });
-    const nRes = await fetch(`${url}/rest/v1/daily_study_notes?select=*&order=study_date.desc,id.desc&limit=5000`, { headers });
-    const sRes = await fetch(`${url}/rest/v1/app_settings?select=key,value&key=eq.study_note_history&limit=1`, { headers });
-    if (bRes.ok && rRes.ok && lRes.ok && dRes.ok && nRes.ok && sRes.ok) {
-      const bData = await bRes.json();
-      const rData = await rRes.json();
-      const lData = await lRes.json();
-      const dData = await dRes.json();
-      const nData = await nRes.json();
-      const settingsData = await sRes.json();
-      const historySetting = settingsData.find((x) => x.key === "study_note_history");
-      if (historySetting?.value) {
-        try { STATE.study_note_history = JSON.parse(historySetting.value); } catch (e) {}
-      }
-      if (rData.length > 0) {
-        STATE.books = bData;
-        STATE.reading_logs = rData;
-        STATE.listening_logs = lData;
-        STATE.daily_study_logs = dData;
-        STATE.daily_study_notes = nData;
-        document.getElementById("sync-badge").textContent = "☁️ 클라우드 동기화됨";
-      }
+    const [bData, rData, lData, dData, nData, mData, settingsData] = await Promise.all([
+      fetchAllSupabaseRows("books", "id.desc", key),
+      fetchAllSupabaseRows("reading_logs", "read_date.desc,id.desc", key),
+      fetchAllSupabaseRows("listening_logs", "logged_date.desc,id.desc", key),
+      fetchAllSupabaseRows("daily_study_logs", "study_date.desc,id.desc", key),
+      fetchAllSupabaseRows("daily_study_notes", "study_date.desc,id.desc", key),
+      fetchAllSupabaseRows("media_catalog", "id.asc", key),
+      (async () => {
+        const params = new URLSearchParams({ select: "key,value", key: "eq.study_note_history", limit: "1" });
+        const response = await fetch(`${url}/rest/v1/app_settings?${params}`, { headers: supabaseHeaders(key) });
+        if (!response.ok) throw new Error(`Supabase app_settings 조회 실패 (HTTP ${response.status})`);
+        return response.json();
+      })()
+    ]);
+    const historySetting = settingsData.find((x) => x.key === "study_note_history");
+    if (historySetting?.value) {
+      try { STATE.study_note_history = JSON.parse(historySetting.value); } catch (e) {}
     }
+    STATE.books = bData;
+    STATE.reading_logs = rData;
+    STATE.listening_logs = lData;
+    STATE.daily_study_logs = dData;
+    STATE.daily_study_notes = nData;
+    STATE.media_catalog = mData;
+    document.getElementById("sync-badge").textContent = "☁️ 클라우드 동기화됨";
   } catch (e) {}
 }
 

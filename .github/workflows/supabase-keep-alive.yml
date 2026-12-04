@@ -1,0 +1,25 @@
+name: Keep Supabase project active
+
+on:
+  schedule:
+    - cron: "17 0 * * *" # 09:17 Asia/Seoul
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Supabase Data API
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          test -n "$SUPABASE_URL" || (echo "SUPABASE_URL secret is missing" && exit 1)
+          test -n "$SUPABASE_PUBLISHABLE_KEY" || (echo "SUPABASE_PUBLISHABLE_KEY secret is missing" && exit 1)
+          curl --fail --silent --show-error \
+            "$SUPABASE_URL/rest/v1/books?select=id&limit=1" \
+            -H "apikey: $SUPABASE_PUBLISHABLE_KEY" \
+            -o /dev/null

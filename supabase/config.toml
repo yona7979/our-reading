@@ -1,0 +1,3 @@
+# Edge Function is a public metadata lookup proxy only; it does not read or write family records.
+[functions.book-lookup]
+verify_jwt = false

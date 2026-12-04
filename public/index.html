@@ -6,7 +6,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="Our Reading" />
-  <link rel="manifest" href="/manifest.json" />
+  <link rel="manifest" href="./manifest.json" />
   <title>Our Reading · 달빛루아 & 별빛리아 독서 포트폴리오</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
@@ -528,14 +528,14 @@
 
     <!-- ==================== TAB 4: 클라우드(Supabase) 연동 & 데이터/PIN 설정 ==================== -->
     <section id="tab-settings" class="hidden space-y-4">
-      <!-- 1. 무료 클라우드 DB (Supabase) 원클릭 연동 & 8,449건 업로드 -->
+      <!-- 1. 무료 클라우드 DB (Supabase) 연결 -->
       <div class="bg-white rounded-3xl border-2 border-indigo-200 shadow-sm p-5 space-y-4">
         <div class="flex items-start justify-between gap-2">
           <div>
             <span class="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-800">스마트폰 24시간 접속용 무료 클라우드 DB</span>
-            <h2 class="text-base sm:text-lg font-extrabold text-slate-900 mt-1">☁️ Supabase 무료 클라우드 DB 연결 & 잠수네 데이터 일괄 업로드</h2>
+            <h2 class="text-base sm:text-lg font-extrabold text-slate-900 mt-1">☁️ Supabase 무료 클라우드 DB 연결</h2>
             <p class="text-xs text-slate-500 mt-0.5">
-              맥북을 꺼두고 스마트폰으로만 어디서나 접속하려면 무료 Supabase 프로젝트의 URL과 Anon Key를 입력해 주세요.
+              기기 사이에 같은 기록을 쓰려면 Supabase 프로젝트 URL과 Publishable/Anon Key를 연결해 주세요.
             </p>
           </div>
         </div>
@@ -556,25 +556,25 @@
             1️⃣ 클라우드 연결정보 저장 및 테스트
           </button>
           <button onclick="uploadAllSeedToSupabase()" id="btn-upload-supabase" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow">
-            2️⃣ 잠수네 백업 8,449건 클라우드 DB로 일괄 업로드
+            2️⃣ 백업 데이터를 클라우드 DB로 일괄 업로드 (초기 복구용)
           </button>
           <button onclick="copySupabaseSql()" class="px-3.5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">
             📋 Supabase 테이블 생성 SQL 복사하기
           </button>
-          <a href="/schema.sql" target="_blank" class="px-3.5 py-2.5 rounded-xl bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-bold">
+          <a href="./schema.sql" target="_blank" class="px-3.5 py-2.5 rounded-xl bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-bold">
             📄 SQL 파일 직접 열기
           </a>
         </div>
         <p class="text-[11px] text-slate-500">복사가 안 되면 [SQL 파일 직접 열기]를 눌러 새 탭에서 내용을 모두 선택해 복사하세요. Supabase 왼쪽 메뉴의 SQL Editor에 붙여넣고 Run을 누르면 됩니다.</p>
         <div id="supabase-sync-status" class="text-xs font-semibold text-slate-600 bg-slate-50 p-3 rounded-xl border border-slate-200">
-          현재 상태: 로컬/내장 시드 DB로 즉시 동작 중입니다. (루아·리아 기록 총 8,449건 탑재 완료)
+          Supabase 연결 전입니다. 연결하면 기존 클라우드 기록을 불러옵니다. 백업 일괄 업로드는 기존 데이터 복구가 필요할 때만 사용하세요.
         </div>
       </div>
 
       <!-- 2. 한글책 도서 검색 보조 API 키 (알라딘 / 카카오 무료 API) -->
       <div class="bg-white rounded-3xl border border-slate-200 shadow-sm p-5 space-y-3">
         <h3 class="text-base font-extrabold text-slate-900">📚 도서 바코드 검색 API 설정 (선택사항)</h3>
-        <p class="text-xs text-slate-500">ISBN 입력 시 Google Books·Open Library를 우선 조회합니다. 한글책 검색 보완을 위해 알라딘 TTBKey 또는 카카오 REST API 키를 선택적으로 설정할 수 있습니다. 내 도서관 기록은 외부 검색 결과가 없을 때 참고용으로만 선택됩니다.</p>
+        <p class="text-xs text-slate-500">GitHub Pages에서는 Supabase Edge Function이 알라딘 공개검색·Google Books·Open Library를 조회합니다. AR/Lexile은 책 등록 화면의 검색 링크에서 확인할 수 있습니다.</p>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label class="text-xs font-bold text-slate-700">알라딘 Open API TTBKey (선택)</label>
@@ -691,6 +691,6 @@
   <!-- 토스트 알림 -->
   <div id="toast-box" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2.5 rounded-2xl bg-slate-900 text-white text-xs font-extrabold shadow-xl"></div>
 
-  <script src="/app.js"></script>
+  <script src="./app.js"></script>
 </body>
 </html>
