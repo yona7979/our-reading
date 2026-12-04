@@ -61,6 +61,8 @@ const STATE = {
   coverOcrFallbackAttempts: 0,
   coverOcrFallbackTimer: null,
   coverOcrFallbackRunning: false,
+  coverOcrFallbackIsbn: "",
+  coverOcrOnly: false,
   coverOcrWorker: null,
   coverOcrWorkerPromise: null,
   lastScannedCode: "",
@@ -1203,6 +1205,8 @@ async function handleBarcodeOrSearch(rawCode, options = {}) {
 
   const cleanIsbn = query.replace(/[-\s]/g, "");
   const isIsbn = /^(978|979|\d{10}|\d{13})$/.test(cleanIsbn) && cleanIsbn.length >= 10;
+  const inheritedIsbn = options.isbnOverride || (!isIsbn && STATE.coverOcrOnly ? STATE.coverOcrFallbackIsbn : "");
+  if (!isIsbn && STATE.coverOcrOnly && !options.coverOcrSearch) stopCameraScanner();
 
   // 1) Check if ISBN already exists in our shared library (Rule 3: 세트책 ISBN 중복 허용 안내)
   if (isIsbn) {
@@ -1218,7 +1222,7 @@ async function handleBarcodeOrSearch(rawCode, options = {}) {
     qid,
     loading: true,
     book_id: null,
-    isbn13: isIsbn ? cleanIsbn : "",
+    isbn13: inheritedIsbn || (isIsbn ? cleanIsbn : ""),
     title: isIsbn ? `바코드 조회 중 (${cleanIsbn})...` : `'${query}' 도서 조회 중...`,
     language: STATE.recordMode === "ko" ? "ko" : "en",
     j_stage: STATE.recordMode === "ko" ? "JK3" : "J2",
@@ -1291,7 +1295,7 @@ async function handleBarcodeOrSearch(rawCode, options = {}) {
         loading: false,
         metadata_source: foundBook.source || "외부 도서 DB",
         book_id: foundBook.id || null,
-        isbn13: foundBook.isbn13 || (isIsbn ? cleanIsbn : ""),
+        isbn13: inheritedIsbn || foundBook.isbn13 || (isIsbn ? cleanIsbn : ""),
         title: foundBook.title || query,
         language: foundBook.language || (/[가-힣]/.test(foundBook.title || "") ? "ko" : "en"),
         j_stage: foundBook.j_stage || (/[가-힣]/.test(foundBook.title || "") ? "JK3" : "J2"),
@@ -1312,6 +1316,14 @@ async function handleBarcodeOrSearch(rawCode, options = {}) {
         STATE.scanQueue.splice(idx, 1);
       }
     } else {
+      if (isIsbn && options.fromCamera && !options.coverOcrSearch) {
+        STATE.coverOcrFallbackIsbn = cleanIsbn;
+        STATE.scanQueue.splice(idx, 1);
+        renderScanQueue();
+        showToast("ISBN으로 책을 못 찾았어요. 표지 제목을 자동으로 읽어볼게요.");
+        startCameraScanner({ coverOcrOnly: true });
+        return;
+      }
       STATE.scanQueue[idx].loading = false;
       STATE.scanQueue[idx].metadata_source = "외부 DB 검색 결과 없음";
       STATE.scanQueue[idx].title = isIsbn ? `외부 DB에서 찾지 못함 · 제목 입력 (ISBN: ${cleanIsbn})` : query;
@@ -1337,6 +1349,7 @@ function chooseExternalBookCandidate(qid, candidateIndex) {
   STATE.scanQueue[itemIndex] = {
     ...item,
     ...candidate,
+    isbn13: item.isbn13 || candidate.isbn13 || "",
     qid,
     loading: false,
     metadata_source: candidate.source || "외부 도서 DB",
@@ -1951,11 +1964,12 @@ async function attemptAutomaticCoverOcr() {
   if (title) {
     STATE.coverOcrFallbackActive = false;
     clearTimeout(STATE.coverOcrFallbackTimer);
+    const isbnOverride = STATE.coverOcrFallbackIsbn;
     status.textContent = `표지에서 ‘${title}’을(를) 읽었습니다. 검색 결과를 불러옵니다…`;
     showToast(`📕 표지 제목 인식: ${title}`);
     stopCameraScanner(true);
     // Do not instant-save OCR guesses; let the user review the result first.
-    handleBarcodeOrSearch(title, { skipInstantSave: true });
+    handleBarcodeOrSearch(title, { skipInstantSave: true, coverOcrSearch: true, isbnOverride });
     return;
   }
 
@@ -1965,7 +1979,9 @@ async function attemptAutomaticCoverOcr() {
     scheduleCoverOcrFallback();
   } else {
     STATE.coverOcrFallbackActive = false;
-    status.textContent = "표지 제목을 읽지 못했어요. 카메라는 계속 바코드를 찾습니다. 검색창에 제목을 직접 입력할 수도 있어요.";
+    status.textContent = STATE.coverOcrOnly
+      ? "표지 제목을 읽지 못했어요. 제목을 검색창에 직접 입력해 주세요."
+      : "표지 제목을 읽지 못했어요. 카메라는 계속 바코드를 찾습니다. 검색창에 제목을 직접 입력할 수도 있어요.";
   }
 }
 
@@ -1977,13 +1993,20 @@ function toggleCameraScanner() {
   }
 }
 
-async function startCameraScanner() {
+async function startCameraScanner({ coverOcrOnly = false } = {}) {
   const box = document.getElementById("camera-scanner-box");
   box.classList.remove("hidden");
   STATE.cameraScanning = true;
+  STATE.coverOcrOnly = coverOcrOnly;
   STATE.coverOcrFallbackActive = false;
   STATE.coverOcrFallbackAttempts = 0;
+  if (!coverOcrOnly) STATE.coverOcrFallbackIsbn = "";
   document.getElementById("camera-btn").innerHTML = "<span>⏹️ 카메라 스캔 중지</span>";
+  if (coverOcrOnly) {
+    const status = document.getElementById("cover-ocr-status");
+    status.classList.remove("hidden");
+    status.textContent = "ISBN으로 책을 찾지 못했어요. 책 앞표지를 카메라에 보여 주세요. 자동으로 제목을 읽습니다…";
+  }
 
   try {
     if (!STATE.html5QrCode) {
@@ -1997,6 +2020,7 @@ async function startCameraScanner() {
         formatsToSupport: [Html5QrcodeSupportedFormats.EAN_13]
       },
       (decodedText) => {
+        if (STATE.coverOcrOnly) return;
         const clean = (decodedText || "").replace(/[^0-9]/g, "");
         if (clean.length === 13 && (clean.startsWith("978") || clean.startsWith("979"))) {
           const now = Date.now();
@@ -2007,13 +2031,13 @@ async function startCameraScanner() {
           STATE.lastScannedTime = now;
           showToast(`📷 바코드 인식 성공! (${clean})`);
           stopCameraScanner();
-          handleBarcodeOrSearch(clean);
+          handleBarcodeOrSearch(clean, { fromCamera: true });
         }
       },
       () => {}
     );
     if (STATE.cameraScanning) {
-      scheduleCoverOcrFallback(7000);
+      scheduleCoverOcrFallback(coverOcrOnly ? 1200 : 7000);
     }
   } catch (err) {
     showToast("카메라 권한을 허용해 주세요 (HTTPS 또는 localhost에서 작동).");
@@ -2025,9 +2049,11 @@ async function stopCameraScanner(preserveOcrStatus = false) {
   const box = document.getElementById("camera-scanner-box");
   box.classList.add("hidden");
   STATE.cameraScanning = false;
+  STATE.coverOcrOnly = false;
   STATE.coverOcrFallbackActive = false;
   clearTimeout(STATE.coverOcrFallbackTimer);
   STATE.coverOcrFallbackTimer = null;
+  STATE.coverOcrFallbackIsbn = "";
   if (!preserveOcrStatus) document.getElementById("cover-ocr-status").classList.add("hidden");
   document.getElementById("camera-btn").innerHTML = "<span>📷 스마트폰 카메라 바코드 스캔</span>";
   if (STATE.html5QrCode) {
