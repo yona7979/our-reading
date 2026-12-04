@@ -1155,14 +1155,14 @@ function getRemainingPagesForBook(bookId, totalPages) {
   const child = getEffectiveChildForStats();
   // Check if there is an unfinished ('reading') log for this book
   const readingLogs = STATE.reading_logs.filter((r) => r.child === child && r.book_id === bookId && r.status === "reading");
-  if (readingLogs.length === 0) return totalPages || 32;
+  if (readingLogs.length === 0) return Number(totalPages) || 0;
   const readSoFar = readingLogs.reduce((acc, r) => acc + (Number(r.pages_read) || 0), 0);
   const rem = (totalPages || 0) - readSoFar;
-  return rem > 0 ? rem : (totalPages || 32);
+  return rem > 0 ? rem : (Number(totalPages) || 0);
 }
 
 function createQueueItemFromBook(book) {
-  const totalPages = Number(book.total_pages) || 32;
+  const totalPages = Number(book.total_pages) || 0;
   const remainingPages = getRemainingPagesForBook(book.id, totalPages);
   return {
     qid: "q_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
@@ -1219,8 +1219,8 @@ async function handleBarcodeOrSearch(rawCode) {
     ar_level: STATE.recordMode === "ko" ? null : 1.5,
     lexile: "",
     word_count: STATE.recordMode === "ko" ? 0 : 200,
-    total_pages: 32,
-    pages_read: 32,
+    total_pages: 0,
+    pages_read: 0,
     author: "",
     publisher: "",
     series_name: "",
@@ -1291,8 +1291,8 @@ async function handleBarcodeOrSearch(rawCode) {
         j_stage: foundBook.j_stage || (/[가-힣]/.test(foundBook.title || "") ? "JK3" : "J2"),
         ar_level: foundBook.ar_level ?? (/[가-힣]/.test(foundBook.title || "") ? null : 1.5),
         word_count: foundBook.word_count || 0,
-        total_pages: Number(foundBook.total_pages) || 32,
-        pages_read: Number(foundBook.total_pages) || 32,
+        total_pages: Number(foundBook.total_pages) || 0,
+        pages_read: Number(foundBook.total_pages) || 0,
         author: foundBook.author || "",
         publisher: foundBook.publisher || "",
         series_name: foundBook.series_name || "",
@@ -1309,6 +1309,8 @@ async function handleBarcodeOrSearch(rawCode) {
       STATE.scanQueue[idx].loading = false;
       STATE.scanQueue[idx].metadata_source = "외부 DB 검색 결과 없음";
       STATE.scanQueue[idx].title = isIsbn ? `외부 DB에서 찾지 못함 · 제목 입력 (ISBN: ${cleanIsbn})` : query;
+      STATE.scanQueue[idx].total_pages = 0;
+      STATE.scanQueue[idx].pages_read = 0;
     }
     renderScanQueue();
   } catch (e) {
@@ -1335,8 +1337,8 @@ function chooseExternalBookCandidate(qid, candidateIndex) {
     loading: false,
     metadata_source: candidate.source || "외부 도서 DB",
     book_id: null,
-    total_pages: Number(candidate.total_pages) || 32,
-    pages_read: Number(candidate.total_pages) || 32,
+    total_pages: Number(candidate.total_pages) || 0,
+    pages_read: Number(candidate.total_pages) || 0,
     external_candidates: null
   };
   renderScanQueue();
@@ -1365,7 +1367,7 @@ async function lookupBookDirectlyInBrowser(isbn, query) {
       if (gData.items && gData.items.length > 0) {
         const vi = gData.items[0].volumeInfo || {};
         const title = vi.title + (vi.subtitle ? `: ${vi.subtitle}` : "");
-        const pages = Number(vi.pageCount) || 32;
+        const pages = Number(vi.pageCount) || 0;
         const lang = /[가-힣]/.test(title) || (vi.language || "").startsWith("ko") ? "ko" : "en";
         return {
           source: "Google Books",
@@ -1398,7 +1400,7 @@ async function lookupBookDirectlyInBrowser(isbn, query) {
       if (docs.length) {
         const info = docs[0];
         const title = info.title || query;
-        const pages = Number(info.number_of_pages || info.number_of_pages_median) || 32;
+        const pages = Number(info.number_of_pages || info.number_of_pages_median) || 0;
         const lang = /[가-힣]/.test(title) || (info.language || []).some((l) => l.startsWith("ko")) ? "ko" : "en";
         const cover = info.cover?.medium || (info.cover_i ? `https://covers.openlibrary.org/b/id/${info.cover_i}-M.jpg` : "");
         return {
@@ -1457,8 +1459,8 @@ function openManualBookForm() {
     ar_level: STATE.recordMode === "ko" ? null : 1.5,
     lexile: "",
     word_count: STATE.recordMode === "ko" ? 0 : 200,
-    total_pages: 32,
-    pages_read: 32,
+    total_pages: 0,
+    pages_read: 0,
     author: "",
     publisher: "",
     series_name: "",
@@ -1692,8 +1694,10 @@ async function saveQueueItem(item, isFinished = true) {
     showToast("책 제목을 입력해 주세요.");
     return;
   }
-  const pagesToLog = isFinished ? (Number(item.pages_read) || Number(item.total_pages) || 32) : (Number(item.pages_read) || 10);
-  const totalPages = Math.max(pagesToLog, Number(item.total_pages) || pagesToLog);
+  const pagesReadInput = Number(item.pages_read) || 0;
+  const totalPagesInput = Number(item.total_pages) || 0;
+  const pagesToLog = isFinished ? (pagesReadInput || totalPagesInput) : pagesReadInput;
+  const totalPages = Math.max(pagesToLog, totalPagesInput);
   const status = isFinished ? "finished" : "reading";
 
   const payload = {
@@ -1829,7 +1833,7 @@ async function saveQueueIntensiveOnly(qid) {
     category: item.category || "창작/명작",
     duration_minutes: mins,
     total_minutes: mins,
-    pages: item.total_pages || 32,
+    pages: item.total_pages || 0,
     memo: item.memo || ""
   });
   STATE.scanQueue = STATE.scanQueue.filter((q) => q.qid !== qid);
