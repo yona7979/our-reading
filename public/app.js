@@ -1839,6 +1839,113 @@ async function saveQueueIntensiveOnly(qid) {
 // ============================================================================
 // 6. 스마트폰 카메라 실시간 바코드(ISBN) 스캐너
 // ============================================================================
+function suggestBookTitleFromCoverText(text) {
+  const ignored = /\b(scholastic|phonics|reader|readers|leveled|level|copyright|isbn|www|\.com)\b/i;
+  const candidates = String(text || "")
+    .split(/[\r\n]+/)
+    .map((line) => line.replace(/[^\p{L}\p{N}'’&:!? -]/gu, " ").replace(/\s+/g, " ").trim())
+    .filter((line) => line.length >= 3 && line.length <= 60 && /[A-Za-z]{2}/.test(line))
+    .filter((line) => !ignored.test(line));
+
+  if (!candidates.length) return "";
+  const score = (line) => {
+    const wordCount = line.split(/\s+/).length;
+    return Math.min(line.length, 32) + Math.min(wordCount, 5) * 3 - Math.max(0, wordCount - 7) * 4;
+  };
+  return candidates.sort((a, b) => score(b) - score(a))[0];
+}
+
+function loadCoverOcrLibrary() {
+  if (window.Tesseract) return Promise.resolve(window.Tesseract);
+  if (window.__coverOcrLoadPromise) return window.__coverOcrLoadPromise;
+
+  window.__coverOcrLoadPromise = new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";
+    script.async = true;
+    script.onload = () => {
+      if (window.Tesseract) resolve(window.Tesseract);
+      else {
+        window.__coverOcrLoadPromise = null;
+        reject(new Error("OCR library unavailable"));
+      }
+    };
+    script.onerror = () => {
+      window.__coverOcrLoadPromise = null;
+      reject(new Error("OCR library download failed"));
+    };
+    document.head.appendChild(script);
+  });
+  return window.__coverOcrLoadPromise;
+}
+
+function prepareCoverImageForOcr(file) {
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    const objectUrl = URL.createObjectURL(file);
+    const cleanUp = () => URL.revokeObjectURL(objectUrl);
+    image.onload = () => {
+      const maxSide = 1400;
+      const scale = Math.min(1, maxSide / Math.max(image.naturalWidth, image.naturalHeight));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+      const context = canvas.getContext("2d");
+      if (!context) {
+        cleanUp();
+        reject(new Error("Could not prepare cover image"));
+        return;
+      }
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      cleanUp();
+      resolve(canvas);
+    };
+    image.onerror = () => {
+      cleanUp();
+      reject(new Error("Could not read cover image"));
+    };
+    image.src = objectUrl;
+  });
+}
+
+async function recognizeBookCover(event) {
+  const fileInput = event.currentTarget;
+  const file = fileInput.files?.[0];
+  const status = document.getElementById("cover-ocr-status");
+  if (!file) return;
+
+  status.classList.remove("hidden");
+  status.textContent = "표지에서 제목을 읽는 중입니다. 첫 사용은 OCR 엔진을 불러오느라 조금 걸릴 수 있어요…";
+  try {
+    const tesseract = await loadCoverOcrLibrary();
+    const image = await prepareCoverImageForOcr(file);
+    const result = await tesseract.recognize(image, "eng", {
+      logger: (message) => {
+        if (message.status === "recognizing text") {
+          status.textContent = `표지 글자 인식 중… ${Math.round((message.progress || 0) * 100)}%`;
+        }
+      }
+    });
+    const title = suggestBookTitleFromCoverText(result.data?.text || "");
+    if (!title) {
+      status.textContent = "표지에서 제목을 찾지 못했어요. 책 제목을 검색창에 직접 입력해 주세요.";
+      showToast("표지 글자를 읽지 못했습니다. 제목을 직접 입력해 주세요.");
+      return;
+    }
+
+    const searchInput = document.getElementById("barcode-search-input");
+    searchInput.value = title;
+    searchInput.focus();
+    status.textContent = `인식한 제목: ${title} · 맞는지 확인한 뒤 조회를 눌러 주세요.`;
+    showToast(`📕 표지에서 ‘${title}’을(를) 읽었습니다. 확인 후 조회하세요.`);
+  } catch (error) {
+    status.textContent = "표지를 인식하지 못했어요. 밝은 곳에서 제목이 선명하게 보이도록 다시 찍거나 직접 입력해 주세요.";
+    showToast("표지 인식에 실패했습니다. 제목을 직접 입력해 주세요.");
+  } finally {
+    fileInput.value = "";
+  }
+}
+
 function toggleCameraScanner() {
   if (STATE.cameraScanning) {
     stopCameraScanner();
